@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: research
-- Status: Complete (design-impacting claims verified 2026-12-04)
+- Status: Partly complete (design-impacting claims verified 2026-12-04; three questions unanswered, see "Unanswered")
 - Author: Sonnet agent, documentation pages only; the lead re-checks the design-impacting claims
 - Links: DESIGN.md sections 8 and 13 (MinIO locally), PLAN M0.12, M1.4, M1.9; plan `20261204-m0-foundations-and-spikes/001-plan.md` (pre-M0.12, OT8, ruling 9)
 - Verified against sources on 2026-12-04: see docs/plans/20261204-m0-foundations-and-spikes/005-wave-1-verification.md
@@ -60,7 +60,7 @@ Is there a maintained, freely usable container image of an S3-compatible object 
 
 **Not recommended:** MinIO (archived, no maintained image; a Chainguard rebuild of frozen code would not receive upstream fixes), Garage (no versioning or Object Lock, which M1.4 and M1.9 need), S3Mock and LocalStack (test-only or archived).
 
-Because the recommendation is not MinIO, **an ADR is needed (rule 9) and is not written here.** It takes the next free number (0034 or later) and needs owner acceptance (OT8).
+Because the recommendation is not MinIO, **an ADR is needed (rule 9) and is not written here.** Lead ruling after peer review R-005: ADR 0034 is a wave 2 task. The questions under "Unanswered" are answered from documentation first, and spike S1 proves Lakekeeper on SeaweedFS storage with vended credentials before the owner accepts the ADR (OT8).
 
 ## Design-impacting findings
 
@@ -71,7 +71,17 @@ Because the recommendation is not MinIO, **an ADR is needed (rule 9) and is not 
 | C-013 | Lakekeeper remote signing is unsafe on SeaweedFS and Ceph; vended credentials are required | M0.12 Lakekeeper config, spike S1 | Configure `sts-enabled`; S1 exercises it |
 | C-012 | DuckDB needs `URL_STYLE 'path'` and a custom endpoint for non-AWS stores | S1, S2 spikes | Note in spike charters |
 | C-022, C-023 | Footprint, digest and non-root are unconfirmed | M0.12 test `test_core_stack_healthy`, rule 12 | Check in M0.12 with `docker inspect`; add to the ADR as consequences |
-| Plan text | The plan says the research should confirm Lakekeeper's image runs non-root and exposes a health endpoint. This record did not check that | M0.12 | Left to M0.12 or a follow-up row |
+| Plan text | The plan says the research should confirm Lakekeeper's image runs non-root and exposes a health endpoint. This record did not check that | M0.12, ADR 0034 | Unanswered; documentation research in wave 2, before ADR 0034 is drafted (lead ruling) |
+
+## Unanswered
+
+pre-M0.12's done-criteria ("the record answers both questions with sources; the ADR exists if a replacement is needed") are not met. Open:
+
+1. Does the Lakekeeper image run as non-root, and does it expose a health endpoint? (the plan's second question; not checked)
+2. SeaweedFS stable image: digests, non-root user and arm64 (C-009, C-023).
+3. Lakekeeper with SeaweedFS as its storage, using vended credentials: no documentation example covers it (C-012, C-013).
+
+Questions 1 and 2 go to documentation research in wave 2, before ADR 0034 is drafted. Question 3 needs running code: spike S1 proves it before the ADR is accepted.
 
 ## Not checked
 

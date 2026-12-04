@@ -17,7 +17,7 @@ This file is the single place that joins up what wave 1 found. Each finding live
 | M0.10 | `docs/research/20261204-archive-availability/001-findings.md` | ABS keeps dated past releases; RBA and APRA do not keep per-release vintages |
 | M0.10b | `docs/research/20261204-third-sdmx-publisher/001-findings.md` | Eurostat recommended, ECB runner-up; OECD terms unreadable |
 | M0.11 | `docs/research/20261204-sizing/001-findings.md` and `size.py` | Data is small; landing can be very large under the current capture design |
-| pre-M0.12 | `docs/research/20261204-s3-stand-in-image/001-findings.md` | MinIO is no longer maintained; SeaweedFS recommended |
+| pre-M0.12 | `docs/research/20261204-s3-stand-in-image/001-findings.md` | Partly complete: MinIO is no longer maintained; SeaweedFS recommended; Lakekeeper image and SeaweedFS image questions open (W1-3) |
 | OT1 input | `docs/research/20261204-abs-rba-licence-and-access-terms/001-findings.md` | ABS CC BY 4.0 for website material; RBA tables appear to be under Financial Data terms |
 | M0.0 | `docs/adr/0028-yaml-library.md`, `docs/research/20261204-yaml-library/001-findings.md` | ruamel.yaml recommended (Proposed, owner accepts) |
 | M0.17 | `docs/spikes/20261204-s5-dbt-sql-property-tests/`, `docs/adr/0029-property-tests-compiled-temporal-sql.md`, code in `spikes/20261204-s5-dbt-sql-property-tests/` | Pass: E1 to E5 locally; E3 and E4 on a GitHub-hosted runner ([run 47261500233](https://github.com/rjdscott/k2-economics-platform/actions/runs/47261500233)) |
@@ -73,7 +73,9 @@ flowchart LR
 - Constraint: Lakekeeper warns that remote signing is unsafe on SeaweedFS, so the stack uses vended credentials.
 - Gap: DuckDB's SeaweedFS example uses SeaweedFS's own embedded Iceberg REST catalog, not Lakekeeper over SeaweedFS storage. Lakekeeper with SeaweedFS storage and vended credentials is therefore untested by any documentation example and must be proven in spike S1.
 - Unconfirmed: image digests, non-root user, arm64, footprint, per-header conditional write support.
-- Consequence: a new ADR (0034 or later) drafted in wave 2, accepted by the owner (OT8), before the compose stack is built in wave 4. Spike S1 should run against the chosen image, since it tests Iceberg writes.
+- Status: pre-M0.12 is partly complete (peer review R-005). Unanswered: whether the Lakekeeper image runs as non-root and exposes a health endpoint (the plan's second question); SeaweedFS image digests, non-root user and arm64; Lakekeeper on SeaweedFS storage with vended credentials.
+- Lead ruling: the S3 stand-in ADR, 0034, is a wave 2 task. Its agent first answers the Lakekeeper and SeaweedFS image questions from documentation (`/research`), then drafts ADR 0034 as Proposed. Spike S1 proves Lakekeeper on SeaweedFS storage with vended credentials before the owner accepts the ADR (OT8).
+- Open point for the lead: the plan starts M0.12 only after OT8 when a replacement is chosen, but S1 runs on M0.12's stack. Either M0.12 builds on ADR 0034 while it is Proposed, as it already does on ADR 0004, or the S1 check runs on a spike-local stack first. The wave schedule needs one of the two stated.
 
 ### W1-4. Third SDMX publisher: Eurostat (M9)
 
