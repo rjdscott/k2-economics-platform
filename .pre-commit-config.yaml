@@ -1,5 +1,7 @@
 # Hook revisions are pinned by commit SHA (the tag is the trailing comment).
 # mypy runs from the workspace environment so it sees package types; spikes/ is throwaway.
+# docs/research/ holds calculation scripts kept as the record that cites them (the M0.11
+# sizing model), not product code; they stay as written (review R-011).
 # `pre-commit install` (make bootstrap) installs both hook types; commit-msg-lint needs the second.
 default_install_hook_types: [pre-commit, commit-msg]
 repos:
