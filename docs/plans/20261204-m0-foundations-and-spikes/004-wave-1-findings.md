@@ -127,8 +127,11 @@ flowchart LR
 ## Verification status
 
 - Sources re-opened on 2026-12-04 by an independent verifier; claims, verbatim evidence and corrections are in [005-wave-1-verification.md](005-wave-1-verification.md). The research records were corrected in place.
-- Fully supported: W1-2 (ABS part), W1-5.
-- Partly supported: W1-1 (the per-request change is documented for `meta.id`; `meta.prepared` rests on one live test and the size figures are unmeasured estimates), W1-3 (supported, with the DuckDB and Lakekeeper gap above), W1-4 (supported, with the corrections above).
-- W1-2 RBA part is supported; the APRA part was not re-opened. W1-6 and W1-7 rest on other records and were not part of this check.
-- Still unverified: the ABS "Attributing ABS material" page (did not render); whether `meta.prepared` or any other field varies per request; RBA F1 and F2 per-series sources; ABS Data API licence coverage and rate limits; OECD terms (403) and ECB Data Portal API terms (503); SeaweedFS per-header conditional writes, image digests, non-root user, arm64 and footprint; sizing numbers (estimates).
+- One grade per finding (corrected after re-review R-021):
+  - Fully supported: W1-2 ABS part; W1-5.
+  - Supported with corrections: W1-3 (MinIO, the SeaweedFS licence and features and the Lakekeeper warning hold; the DuckDB example is SeaweedFS's own catalog, not Lakekeeper); W1-4 (the Eurostat, ECB and BIS terms hold; "open for public use" is stated for the Statistics API only, and the Eurostat disclaimer was added).
+  - Partly supported: W1-1 (the per-request change is documented for `meta.id`; `meta.prepared` rests on one live test; the size figures are unmeasured estimates).
+  - Unconfirmed: W1-2 RBA part. The quoted RBA text holds, but no retention statement was found, so "the RBA keeps no dated vintages" is unconfirmed, not supported (archive C-009 and C-012, review R-006).
+  - Not re-opened: W1-2 APRA part. Not part of this check: W1-6 and W1-7, which rest on other records.
+- Still unverified: the ABS "Attributing ABS material" page (did not render); whether `meta.prepared` or any other field varies per request; RBA F1 and F2 per-series sources; ABS Data API licence coverage and rate limits; OECD terms (403) and ECB Data Portal API terms (503); SeaweedFS per-header conditional writes, image digests, non-root user, arm64 and footprint; sizing numbers (estimates); the APRA claims (archive C-014 to C-018); whether the Labour Force archive entries carry downloads, and whether the December 2019 and later releases are complete; the RBA revision quotes of archive C-010 (8 October 2024 and 21 October 2021).
 - Agent-reported test and lint results are re-run by the lead when the task branches are merged into the wave branch.

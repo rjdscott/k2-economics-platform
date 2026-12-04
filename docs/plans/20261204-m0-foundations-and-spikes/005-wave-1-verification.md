@@ -27,7 +27,7 @@ Headline: most claims hold. Two matter for decisions. The ABS documentation does
 | 9 | licence A-003 / W1-5 | The licence text does not mention the API | **holds** | The ccby page says only "this website". The word "API" does not occur on it. | https://www.abs.gov.au/ccby |
 | 10 | licence A-001 / A-002 | ABS copyright holder | **holds** | `The Commonwealth owns the copyright in all material produced by the Australian Bureau of Statistics (ABS).` | https://www.abs.gov.au/ccby |
 | 11 | licence A-005 / W1-5 | ABS attribution wording | **holds as far as it goes; the attribution page could not be verified** | `Material obtained from this website is to be attributed to this department. ... Details on how to do this can be found in Attributing ABS material.` The linked page `https://www.abs.gov.au/websitedbs/d3310114.nsf/Home/Attributing+ABS+Material` returned HTTP 200, but the stripped text had no attribution wording. | https://www.abs.gov.au/ccby |
-| 12 | archive C-009 / W1-2 | The RBA keeps no dated vintages of statistical tables | **holds (absence claim)** | `These tables are subject to revisions and may be withdrawn or discontinued at any time (in whole or in part). Any changes will be announced in the Changes to Statistical Tables section.` No statement about keeping earlier versions was found. | https://www.rba.gov.au/statistics/tables/ |
+| 12 | archive C-009 / W1-2 | The RBA keeps no dated vintages of statistical tables | **quote holds; claim unconfirmed** (no retention statement found; see Later corrections) | `These tables are subject to revisions and may be withdrawn or discontinued at any time (in whole or in part). Any changes will be announced in the Changes to Statistical Tables section.` No statement about keeping earlier versions was found. | https://www.rba.gov.au/statistics/tables/ |
 | 13 | archive C-009 | The RBA publishes "Changes to Statistical Tables" with a feed | **holds** | The tables page and the changes page both carry `Changes to Statistical Tables RSS feed` (the link text reads `to Statistical Tables RSS feed`). The changes page has a dated 21 March 2019 entry. A superseded-table line reads `old versions of the statistical tables have been moved to the`; the line continues on the next page line, which was not read. | https://www.rba.gov.au/statistics/tables/changes-to-tables.html |
 | 14 | S3 C-002 / W1-3 | The MinIO repo says it is no longer maintained, with the archive date | **holds** | `THIS REPOSITORY IS NO LONGER MAINTAINED.` / `This repository was archived by the owner on Apr 25, 2026. It is now read-only.` | https://github.com/minio/minio |
 | 15 | S3 C-003, C-004 | MinIO is source-only | **holds** | `Important: The MinIO community edition is now distributed as source code only. We will no longer provide pre-compiled binary releases for the community version.` / `These legacy binaries will not receive updates.` The README offers `Build a Docker image from the provided Dockerfile`. | same |
@@ -60,11 +60,18 @@ Headline: most claims hold. Two matter for decisions. The ABS documentation does
 |---|---|---|
 | W1-1 landing cost | **partly supported** | The cost logic holds because `meta.id` changes per request by the ABS's own documentation. The "fresh `meta.prepared`" premise rests on one live test, not on documentation. The size figures remain unmeasured estimates, as W1-1 already says. |
 | W1-2 ABS archives | **fully supported** | Claims 3 to 7 hold. The "not yet known" caveats stay valid. |
-| W1-2 RBA and APRA part | **RBA part supported; APRA not re-checked** | The APRA pages (record claims C-014 to C-018) were not re-opened. |
+| W1-2 RBA and APRA part | **RBA part unconfirmed; APRA not re-checked** | The RBA quote holds, but it shows only that no retention statement was found, not that none exists (see Later corrections). The APRA pages (record claims C-014 to C-018) were not re-opened. |
 | W1-3 S3 stand-in | **supported, with one correction** | MinIO, SeaweedFS licence and features, and the Lakekeeper warning all hold. The DuckDB example is SeaweedFS's own catalog, not Lakekeeper. Digests, non-root and arm64 stay unconfirmed. |
 | W1-4 Eurostat | **supported** | Eurostat terms, the ECB unmodified condition, and BIS terms (verbatim) hold. "API open for public use" is stated for the Statistics API, not explicitly for SDMX. The mandatory disclaimer on modification should be added. The OECD 403 claims were not re-tested. |
 | W1-5 ABS and RBA terms | **fully supported** | CC BY, exclusions, no API key, the RBA Section 3 attribution wording and the no-endorsement text all hold. "Appear to fall under Financial Data" is firmer than the record says. The ABS attribution page is still unread. |
 | W1-6 YAML | **not in scope** | It rests on a different record, which was not reviewed. |
+
+## Later corrections
+
+Added after the wave 1 peer review; the evidence above is unchanged.
+
+- Row 12 and the W1-2 RBA grade: the review found that an absence of any retention statement supports "unconfirmed, none documented", not "the RBA keeps no dated vintages" (review [R-006](../../reviews/20261204-m0-wave-1/001-review.md)). The archive record now marks C-009 and C-012 unconfirmed, and 004 grades the W1-2 RBA part unconfirmed (re-review [R-021](../../reviews/20261204-m0-wave-1/003-rereview.md)).
+- The same pass relabelled archive C-005 and sizing C-013 as partly and made the Eurostat choice conditional on a person reading its API terms (review R-015).
 
 ## Could not verify
 
