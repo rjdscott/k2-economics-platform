@@ -52,6 +52,14 @@ def _not_reserved(value: str) -> str:
     return value
 
 
+def _not_blank(value: str) -> str:
+    """Refuse whitespace-only text, so blank `evidence` cannot pass the licence gate. The value
+    is kept as written, not stripped."""
+    if not value.strip():
+        raise ValueError("must contain a non-space character")
+    return value
+
+
 def _iso_date(value: object) -> object:
     """Take a date, or a YYYY-MM-DD string; refuse numbers, which pydantic reads as Unix time."""
     if isinstance(value, date) or (
@@ -149,7 +157,7 @@ def _repeated(items: list[str]) -> list[str]:
 _CODE = r"(?:[A-Za-z0-9_~-]|%[0-9A-F]{2})+"
 _DATASET = r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"
 
-Text = Annotated[str, Field(min_length=1)]
+Text = Annotated[str, Field(min_length=1), AfterValidator(_not_blank)]
 SemVer = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")]
 SourceId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$"), AfterValidator(_not_reserved)]
 LicenceId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9.+-]*$")]
