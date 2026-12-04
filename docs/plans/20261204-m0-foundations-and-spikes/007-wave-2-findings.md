@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: work-plan
-- Status: Final, pending independent re-review
+- Status: Final
 - Author: lead session, from the reports of the wave 2 agents (Opus and Sonnet) and the review fix agents
 - Links: [001-plan.md](001-plan.md), [004-wave-1-findings.md](004-wave-1-findings.md), [006-contract-model-readings.md](006-contract-model-readings.md), [008-contract-model-readings-update.md](008-contract-model-readings-update.md), [owner decisions O43 and O44](../20261204-v1-implementation-plan/006-owner-decisions-wave-2-start.md), [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md), [review fixes](../../reviews/20261204-m0-wave-2/002-fixes.md)
 
@@ -65,7 +65,7 @@ flowchart LR
   2. Without the per-request field values in the manifest, the exact bytes of an unchanged response are lost.
   3. The base for comparison is the latest stored response of the same request, not of the dataset, or data and structure fetches never match.
   4. The consequences it left out: `payload_id` in manifests and silver rows, `PayloadLanded`, `--integrity`, the restore drill and the capture role's read access all change.
-- The rule: hash every byte except a short declared list of per-request fields (for SDMX-JSON, `meta.id` and `meta.prepared`), with nothing reordered or normalised. Every manifest records those fields' exact values and byte offsets, where the same fields sit in the stored copy, the full SHA-256 and the length. `k2e land` skips storing only after rebuilding the response from the stored copy plus those values and checking it against the full hash. Any doubt stores. A bug can cost storage, never data. Reading a seen fetch back is a splice of the recorded values into the stored copy at the recorded offsets, so it needs no parser and no code that may later change (revised after review R-009). A stored copy serves as a base only while it is under 365 days old, so Object Lock covers at least nine of a seen fetch's ten years (R-017).
+- The rule: hash every byte except a short declared list of per-request fields (for SDMX-JSON, `meta.id` and `meta.prepared`), with nothing reordered or normalised. Every manifest records those fields' exact values and byte offsets, where the same fields sit in the stored copy, the full SHA-256 and the length. `k2e land` skips storing only after rebuilding the response from the stored copy plus those values and checking it against the full hash. Any doubt stores. A bug can cost storage, never data. Reading a seen fetch back is a splice of the recorded values into the stored copy at the recorded offsets, so it needs no parser and no code that may later change (revised after review R-009). A stored copy with different bytes serves as a base only while it is under 365 days old, so Object Lock covers at least nine of a seen fetch's ten years (R-017). A response byte-identical to its base is seen with no age test, so the rule converges and an unchanged table raises no daily `PayloadLanded`; its bytes keep that blob's retention (R-034).
 - Five-year landing, all datasets (estimates): as designed 2,456 GB; daily poll only 644 GB; daily poll plus store on change 40 GB.
 - Consequences beyond storage: the capture role needs read access to the landing bucket (an AWS permission the owner approves by accepting the ADR); `PayloadLanded` fires only for stored responses, which amends ADR 0015; `payload_id` on a "seen" manifest names the stored copy it matched. The ADR lists 14 DESIGN.md edits (16 numbered items, two of them "no change") and 14 PLAN.md edits, none made.
 - To measure once ABS terms are confirmed: two responses minutes apart and one a day later, compared byte by byte. Acceptance does not wait for this, because the rule fails safe.
@@ -75,7 +75,7 @@ flowchart LR
 - O33 approved deny rules for force push, pushes to `main`, `gh pr merge`, GitHub API writes and `git config` changes.
 - Final count: 81 rules in `.claude/settings.json`, against 84 before the review fixes (`e3dc28e`). The fixes close every bypass the review listed under R-003: options before the subcommand (`gh pr -R`, `gh pr --repo`, `gh workflow -R`, `git -c`, `git -C`, `git --git-dir`, `git --no-pager`, `git -p`), short-flag clusters (`gh api -iX`, `-if`, `-iF`; `git push -uf`, `-vf`), abbreviated long options (`--mir`, `--del`, `--al`), `git push -d`, `heads/main`, `gh alias set` and `import`, `git -c alias.*` and `--config-env`, every `git remote` change, and `gh repo sync`.
 - Beyond O33, following DESIGN section 12.4: `terraform` and `tofu` `apply` and `destroy` wherever they appear in the line; every `gh secret` and `gh variable` command, reads included; `gh workflow run`, `enable` and `disable`; `gh repo edit`, `delete`, `archive` and `rename`; edits under `build/`.
-- **Every `aws` command is now denied to agents, reads included** (`aws *`). It replaces 17 rules for AWS write verbs, which missed global options before the service and verbs such as `aws lambda invoke`. This is the fix agent's own broadening, beyond what the review asked. The owner confirms it, or asks for write verbs only.
+- **Every `aws` command is now denied to agents, reads included** (`aws *`). It replaces 15 rules for AWS write verbs, which missed global options before the service and verbs such as `aws lambda invoke`. This is the fix agent's own broadening, beyond what the review asked. The owner confirms it, or asks for write verbs only.
 - New false positives from the fixes, each refused although harmless: every AWS read (`aws s3 ls`, `aws sts get-caller-identity`); any option before `push` or `remote` (`git -C . push -u origin feature`, `git -C . remote -v`); any `git -c` (`git -c core.pager=cat log`); a push that has a dash option and ends in `f` (`git push -u origin fix/perf`); any `gh pr -R` command with `merge` later in the line (`gh pr -R o/r create --title 'feat: merge the wave'`); `terraform plan -destroy`.
 - False positives from before, kept and recorded with a way round (R-013; no rule was narrowed): `git config` reads (`git var GIT_AUTHOR_IDENT`); `gh secret list` and `gh variable list`; `gh api -X GET` (drop `-X`; GET is the default); `--method GET` with a lower-case verb in the path, such as `branches/patch-1`; read-only `gh api graphql`; a `+` in a branch name. Deny rules beat allow rules, so none can be re-allowed.
 - Bypasses inherent to prefix matching, which only the server-side ruleset closes (listed in the test's docstring): another spelling of the program (an absolute path, `sh -c`, `python3 -c` with `subprocess`, `env`, `exec`, `eval`, `xargs`, a Makefile recipe or script, `git push --exec`); `curl` with `$(gh auth token)` against the REST API; values the text does not show (shell variables, implicit refspecs such as `git push` while on `main`, glob refspecs, aliases already in git or gh configuration, `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS`); short-flag clusters the rules cannot enumerate (`git push -uvfq`, `git push -ud`); git commands that write `.git/config` as a side effect (`git push -u`, `git branch --set-upstream-to`, `git checkout --track`, `git worktree add`). Quoting is not a bypass: `git push origin 'main'` was denied live.
@@ -106,7 +106,7 @@ flowchart LR
 For a later wave. An Accepted ADR is not rewritten, so each needs an amending ADR.
 
 - **ADR 0028**, the sentence "No code imports PyYAML. pre-commit ... and yamllint depend on it": PyYAML is also a runtime transitive of openlineage-python 1.55.0 (R-020). The ruff `TID251` message repeats the sentence and changes with it; the ban on `import yaml` stays.
-- **ADR 0009**, "the OpenLineage client with file transport" in its decision and the "File transport" node in its diagram: since R-005, `k2e_lineage.emit` writes each event's JSON line with the library's event model and serialiser, and no client is used.
+- **ADR 0009**, "the OpenLineage client with file transport" in its decision and the "File transport" node in its diagram: since R-005, `k2e_lineage.emit` writes each event's JSON line with the library's event model and serialiser, and no client is used. Due before M7 at the latest, when M7.5 brings Marquez: it also says how the `k2e` events reach Marquez, which nothing does today.
 - **ADR 0024**, the exemption for instrumentation metrics, stated by attribute and metric name: since R-027, `assert_emits_signals` exempts by meter scope (`opentelemetry.instrumentation.*`) and fails on any other step metric not named `k2e_*`.
 
 ## Owner decisions on this pull request
@@ -115,8 +115,9 @@ For a later wave. An Accepted ADR is not rewritten, so each needs an amending AD
 2. **ADR 0035, as revised** after R-009, R-017, R-018 and R-019: accept store on change. Acceptance also approves the capture role's read access to the landing bucket, an AWS permission, and starts its 14 DESIGN.md and 14 PLAN.md edits (W2-2).
 3. **Deny rules beyond O33** (W2-3): confirm or cut the extras that follow DESIGN 12.4; confirm or narrow `aws *`, which denies every AWS command to agents, reads included; accept the false positives listed; decide whether to add `gh run rerun`, `gh repo deploy-key add`, `gh repo create`, `gh release create`, `terraform state rm` and `terraform import`.
 4. **Contract model readings** C2, C3, C5 and R16 (W2-4): confirm each, so DESIGN states it, or relax the models.
-5. **1 MB as 1,000,000 bytes**: the recorder reads rule 7's "1 MB" as decimal, not 1 MiB (R-016), and DESIGN 12.5 now says so. Confirming it also needs CLAUDE.md rule 7 to say so, which only the owner edits.
+5. **1 MB as 1,000,000 bytes**: the recorder reads rule 7's "1 MB" as decimal, not 1 MiB (R-016), and DESIGN 12.5 records it as the recorder's current reading, pending this decision. Confirming it also needs CLAUDE.md rule 7 to say so, which only the owner edits.
 6. **Python lock release age**, for the owner or the lead (R-020, not fixed): re-lock with uv's `exclude-newer` 14 days back, as DESIGN 12.5 sets for Renovate and pnpm, or record an exception per package.
+7. **Numeric limits in the contract models** (R-033), enforced by the R-015 fix with no DESIGN text or owner decision behind them: `max_retries` at most 10; positive integers at most 2^31-1 (2,147,483,647); cron steps 1 to 99; `?` accepted in every cron field, where standard cron and Airflow accept it in the day fields only, if at all. Confirm, change or relax each; if `?` stays, restrict it to the day-of-month and day-of-week fields.
 
 ## Process notes
 
@@ -141,7 +142,7 @@ For a later wave. An Accepted ADR is not rewritten, so each needs an amending AD
 
 The [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md) gave **approve with changes**: 0 blockers, 9 majors (R-001 to R-009) and 18 minors (R-010 to R-027). R-001 to R-005 are to be fixed before merge; R-006 to R-008 cannot be reached while recording fails closed, so they may move to the M0.8b plan as its first failing tests; R-009 must be resolved before the owner accepts ADR 0035. Every check it could re-run reproduced. The overstatements it found in this record (R-022) are corrected above.
 
-**Fixes.** Every finding has a row in [002-fixes.md](../../reviews/20261204-m0-wave-2/002-fixes.md). R-001 to R-005 are fixed before merge. R-006 to R-008 are fixed in this pull request rather than moved to M0.8b. R-009 is resolved in ADR 0035, ahead of the owner's decision. R-013, R-014, R-015 and R-024 are partly fixed, R-020 is not fixed (owner decision 6), and R-010 is W2-4.
+**Fixes.** Every finding has a row in [002-fixes.md](../../reviews/20261204-m0-wave-2/002-fixes.md). R-001 to R-005 are fixed before merge. R-006 to R-008 are fixed in this pull request rather than moved to M0.8b. R-009 is resolved in ADR 0035, ahead of the owner's decision. R-013, R-014 and R-015 are partly fixed, R-024 was partly fixed and is now fixed at `cf63a80`, R-020 is not fixed (owner decision 6), and R-010 is W2-4.
 
 **RustFS re-run.** The reviewer ran the committed `tournament.sh`, unchanged, from a copy of the spike directory on the same host as the recorded runs:
 
@@ -158,3 +159,20 @@ The [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md) gave **appro
 Every gate, scored and information line matched, and Silo's re-run matched too. The 9.9 s wall time is just over twice the fastest recorded (Versity, 4.9 s), which by the rubric costs one speed point (99 to 98); the ranking does not change (R-025). The cold-start median varies by a factor of two between runs, always far inside the 3-second band, so ADR 0034 now says about 1 s (R-026).
 
 **Deny rules.** The review's lists of bypasses, gaps, inherent bypasses and false positives (R-003, R-013, R-014) are in its "Deny rules" section; their state after the fixes is in W2-3.
+
+## After re-review
+
+The [re-review](../../reviews/20261204-m0-wave-2/003-rereview.md) gave **approve with changes**, with no blocker. It re-ran every fix red and green and broke each on purpose: R-001 to R-009, R-011, R-012, R-016 to R-019 and R-022 to R-027 are fixed; R-010, R-013 and R-020 wait for the owner; R-014 and R-015 are partly fixed. It found two majors, both being fixed before merge, and six minors.
+
+| ID | Severity | Finding | State |
+|---|---|---|---|
+| R-028 | major | With the `commit-msg` hook installed, git's own merge message is refused, which breaks the `git merge main` that rule 14 and O30 require | Being fixed before merge |
+| R-029 | major | `gh -R <repo> pr merge` and `gh api --method Put` (mixed case) merge a pull request past the deny rules while the ruleset's approval is off | Being fixed before merge |
+| R-030 | minor | Deny-rule gaps (`git push origin :branch`, `git subtree push`, `git send-pack`) and emulator blind spots; W2-3's inherent list names `env git ...`, which was refused live, and omits ANSI-C quoting and brace expansion | Open; W2-3's inherent list is to be corrected with the rule and emulator fix |
+| R-031 | minor | The recorder's path check is not repeated before the writes, so a directory swapped during the fetch sends both files outside the golden root; names are case-sensitive | Before M0.8b enables recording |
+| R-032 | minor | Periods in year 9999 (`9999-12-31`, `9999-W52`, `9999-D365`) crash the validator with `OverflowError` | Before M0.5 lint reads contracts |
+| R-033 | minor | Numeric limits enforced with no DESIGN text or owner decision | Owner decision 7 |
+| R-034 | minor | ADR 0035: a response byte-identical to a base 365 days old or older never converged and raised `PayloadLanded` daily; the diagram lacked the missing-blob edge; the encoding of the landed body was not stated | Fixed in ADR 0035 (`fe43fa2`): the identical case comes first and needs no age test, the diagram has both edges, and every hash and offset is over the body as landed, identity encoding requested |
+| R-035 | minor | Documents out of step: the AWS rule count, R-024 and the R-001 regression still open in 002 and here, DESIGN 12.4's "AWS write commands", 12.5's 1 MB reading stated as settled, DESIGN 11.1's Marquez sink, PLAN's O39 row | Fixed in this record, 002 ("After re-review"), DESIGN 11.1, 12.4 and 12.5, and PLAN's O39 row. ADR 0009 is Accepted and is not rewritten; its amendment is queued above, due before M7 |
+
+The re-review also notes that the ruff `TID251` message on PyYAML (R-020) can be corrected now, without waiting for the ADR 0028 amendment.
