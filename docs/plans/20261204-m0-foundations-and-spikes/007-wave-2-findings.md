@@ -176,3 +176,23 @@ The [re-review](../../reviews/20261204-m0-wave-2/003-rereview.md) gave **approve
 | R-035 | minor | Documents out of step: the AWS rule count, R-024 and the R-001 regression still open in 002 and here, DESIGN 12.4's "AWS write commands", 12.5's 1 MB reading stated as settled, DESIGN 11.1's Marquez sink, PLAN's O39 row | Fixed in this record, 002 ("After re-review"), DESIGN 11.1, 12.4 and 12.5, and PLAN's O39 row. ADR 0009 is Accepted and is not rewritten; its amendment is queued above, due before M7 |
 
 The re-review also notes that the ruff `TID251` message on PyYAML (R-020) can be corrected now, without waiting for the ADR 0028 amendment.
+
+## After the re-review fixes
+
+Dated 2026-12-04, added by the lead after merging the second fix round. `make lint` and `make ci` pass on the merged branch (847 tests, 99% coverage).
+
+| Finding | State | Commits | Proof |
+|---|---|---|---|
+| R-028 | Fixed | 2f753f1, 93145cb | `test_merge_keeps_gits_message_through_the_installed_hooks` runs a real merge with both hooks installed; a bad ordinary message is still refused |
+| R-029 | Fixed | 122f7e8, 85348ff | `gh -R` and `gh --repo` before the subcommand, and `gh api --method` in any case, are in the blocked cases |
+| R-030 | Fixed | 122f7e8, 85348ff | Rules for colon-refspec deletes, `git subtree push` and `git send-pack`; the inherent list now drops `env git` (refused) and names ANSI-C quoting and brace expansion |
+| R-031 | Fixed | e1bcfb1, 05c628a | Containment held at write time without following symlinks; names differing only by case refused |
+| R-032 | Fixed | c6dd2b6, 1a82c02 | Year 9999 periods validate; a sweep of 8 years by 41 forms raises nothing but validation errors |
+| R-033 | Owner decision 7 | none | Limits unchanged. `?` in cron fields is wrong against standard cron and Quartz; the lead recommends removing it |
+| R-034 | Fixed in the ADR | fe43fa2 | ADR 0035: identical bytes are seen with no age test |
+| R-035 | Fixed | 92b44b1, 897cd99, 3d669b9, abf1d7c | Records and DESIGN corrected |
+| R-020 | Partly | 52d0398 | Ruff message corrected; the ADR 0028 sentence waits for an amending ADR |
+
+Deny rules after this round: 79, still only `permissions.deny`. The reviewer's proposed rule for colon-refspec deletes would never have fired, because a rule ending in `:*` is read as the legacy prefix form; the rule used ends in `:**`, and a test refuses any rule in the legacy form. New false positives: `gh --version` and `gh --help` (use `gh version`, `gh help`), `gh -R <repo> ...` before the subcommand (put it after), and every `gh api --method GET` (drop the flag).
+
+Not yet independently confirmed: this round. A confirmation pass on R-028 and R-029 follows.
