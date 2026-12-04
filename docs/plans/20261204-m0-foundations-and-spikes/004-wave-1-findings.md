@@ -111,7 +111,7 @@ flowchart LR
 - Daily RBA series reach about 5,100 rows, just over the 5,000-row boundary in the latency SLI; the M2.12 benchmark reports them separately.
 - Bronze (about 34 GB) and exports (about 31 GB) outweigh silver, because every vintage exports the whole dataset.
 - Daily RBA tables, the ledger and lineage tables produce many small files; `k2e maintain` compaction matters there.
-- pnpm 9.15 predates the `minimumReleaseAge` and `strictDepBuilds` settings the plan wanted; the CI task (M0.3.2) pins a newer pnpm or records why not.
+- pnpm 9.15 predated the `minimumReleaseAge` (pnpm 10.16.0) and `strictDepBuilds` (pnpm 10.3.0) settings the plan wanted. After review R-011, wave 1 pins pnpm 12.22.0, the newest pnpm 12 release older than 14 days, and sets both in `pnpm-workspace.yaml` (`minimumReleaseAge: 20160`, 14 days in minutes, as Renovate; `strictDepBuilds: true`). The policy then rejected prettier 3.10.2, published on 3 December 2026, so prettier is pinned at 3.10.1. pnpm 12 records its own version, with integrity hashes, in `pnpm-lock.yaml`. `tests/repo/test_ci_policy.py::test_pnpm_policy` checks the pin and both settings; M0.3.2 adds its other policy tests to that file.
 - ruff 0.17 formats Markdown; Markdown is excluded from `ruff format`, and `docs/` and `spikes/` are excluded from ruff, in the root `pyproject.toml`: records and throwaway spike code are not product code.
 
 ## Verification status
