@@ -75,14 +75,14 @@ flowchart LR
 Why the others lost, judged against the drivers:
 
 - **Silo**, 93. Its peak memory was nearly twice RustFS's (193 MiB), and its licence is AGPL-3.0. That is acceptable for an unmodified container, but it scores below Apache-2.0.
-- **SeaweedFS**, 92. `weed mini` peaked at 599 MiB, most of a quarter of the 4 GB budget, and cold-started in 4.3 s against 1.3 s.
+- **SeaweedFS**, 92. `weed mini` peaked at 599 MiB, most of a quarter of the 4 GB budget, and cold-started in 4.3 s against about 1 s.
 - **Versity**, 90. It is the only store that refused the no-checksum upload, as AWS does. But it has no STS `AssumeRole` (Lakekeeper refuses a vended warehouse: `STS request failed: HTTP 405`), so DuckDB would need static keys. It also needs a root init container to set up its volume.
 - **Real S3 only**, 71. It is the reference for every parity point. But pull requests from forks get no secrets or OIDC token (research GH-001, GH-002), so outside contributors' changes could not be integration-tested. Offline development is impossible. Every test session by a contributor or agent would need AWS credentials, contrary to DESIGN 12.3, CLAUDE.md rule 7, "Ask before" and the M0.3b deny rules. It costs an estimated $2 to $110 a month and adds minutes per run.
 
 ## Consequences
 
 Good:
-- M0.12 has a maintained, Apache-2.0, non-root, multi-arch image that passed every gate in S6. It cold-starts in about 1.3 s, idles at 36 MiB and peaked at 99 MiB under the S6 workload.
+- M0.12 has a maintained, Apache-2.0, non-root, multi-arch image that passed every gate in S6. It cold-starts in about 1 s (a median of 0.6 to 1.3 s over two runs on the same host), idles at 36 MiB and peaked at 99 MiB under the S6 workload.
 - Local clients use vended credentials, as they will on AWS, so credential handling is exercised from M0. The S6 scope check confirmed that a vended credential reaches only its own table.
 - Tests, `make up` and `make e2e` stay offline and free. Fork pull requests run every check.
 - The S6 harness doubles as an upgrade check for the image.
