@@ -42,7 +42,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-# Shared field types. Patterns use the default Rust regex engine, so no look-around.
+# Shared field types. `Field(pattern=...)` runs on pydantic's Rust regex engine, which has
+# no look-around; the validator functions below use Python's `re` with `fullmatch`.
 
 
 def _not_reserved(value: str) -> str:
