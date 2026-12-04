@@ -261,7 +261,6 @@ def test_claude_settings_deny(command: str) -> None:
     assert denied(command), command
 
 
-@pytest.mark.xfail(strict=True, reason="review R-003, rules land in the next commit")
 @pytest.mark.parametrize("command", BLOCKED_R003)
 def test_claude_settings_deny_review_r003(command: str) -> None:
     assert denied(command), command
