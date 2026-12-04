@@ -16,7 +16,7 @@ import json
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.client import HTTPMessage
@@ -105,24 +105,46 @@ def parse_row_filters(specs: list[str]) -> dict[str, str]:
     return out
 
 
-def trim_csv(text: str, filters: Mapping[str, str], header_row: int = 0) -> str:
-    """Keep rows up to the header, then only rows matching every filter. Output uses LF."""
-    rows = list(csv.reader(io.StringIO(text)))
-    if header_row >= len(rows):
+def trim_csv(data: bytes, filters: Mapping[str, str], header_row: int = 0) -> bytes:
+    """Keep the records up to the header, then only the records matching every filter.
+
+    Invariant: the output is whole records of `data`, byte for byte: line endings, quoting, a
+    UTF-8 BOM and line breaks inside quoted fields are kept as the publisher wrote them. Parsing
+    only decides which records to keep, with the BOM set aside for matching. Raises RecordError
+    for a payload that is not UTF-8 CSV.
+    """
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RecordError("row filter needs a UTF-8 CSV payload") from exc
+    bom = "﻿" if text.startswith("﻿") else ""
+    taken: list[str] = []  # the physical lines the reader has read since its last record
+
+    def lines() -> Iterator[str]:
+        for line in io.StringIO(text[len(bom) :], newline=""):  # endings kept as written
+            taken.append(line)
+            yield line
+
+    records: list[tuple[list[str], str]] = []  # (fields, original text)
+    try:
+        for fields in csv.reader(lines()):  # reads no line beyond the record it returns
+            records.append((fields, "".join(taken)))
+            taken.clear()
+    except csv.Error as exc:
+        raise RecordError(f"row filter cannot parse the CSV: {exc}") from exc
+    if header_row >= len(records):
         raise RecordError("header row index is beyond the end of the CSV")
-    header = rows[header_row]
+    header = records[header_row][0]
     missing = [c for c in filters if c not in header]
     if missing:
         raise RecordError(f"row filter column not in header: {', '.join(missing)}")
     idx = {c: header.index(c) for c in filters}
-    kept = rows[: header_row + 1] + [
-        r
-        for r in rows[header_row + 1 :]
-        if all(len(r) > i and r[i] == filters[c] for c, i in idx.items())
+    kept = [raw for _, raw in records[: header_row + 1]] + [
+        raw
+        for fields, raw in records[header_row + 1 :]
+        if all(len(fields) > i and fields[i] == filters[c] for c, i in idx.items())
     ]
-    buf = io.StringIO()
-    csv.writer(buf, lineterminator="\n").writerows(kept)
-    return buf.getvalue()
+    return (bom + "".join(kept)).encode("utf-8")
 
 
 def _output_paths(root: Path, source: str, name: str) -> tuple[Path, Path]:
@@ -201,10 +223,7 @@ def record_fixture(
     if params:
         trim["request_params"] = params
     if row_filters:
-        try:
-            body = trim_csv(body.decode("utf-8"), row_filters, header_row).encode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise RecordError("row filter needs a UTF-8 CSV payload") from exc
+        body = trim_csv(body, row_filters, header_row)
         trim["csv_row_filter"] = {"equals": dict(row_filters), "header_row": header_row}
     if not trim:
         trim["method"] = "none"
