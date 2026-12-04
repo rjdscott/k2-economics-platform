@@ -1,0 +1,39 @@
+# Hook revisions are pinned by commit SHA (the tag is the trailing comment).
+# mypy runs from the workspace environment so it sees package types; spikes/ is throwaway.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6
+    hooks:
+      - id: ruff
+      - id: ruff-format
+  - repo: https://github.com/adrienverge/yamllint
+    rev: cba56bcde1fdd01c1deb3f945e69764c291a6530 # v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict, -c, .yamllint.yaml]
+        exclude: ^pnpm-lock\.yaml$
+  - repo: https://github.com/rbubley/mirrors-prettier
+    rev: c035d5c3fc2ce295b961030061d09de67d9203dc # v3.10.1
+    hooks:
+      - id: prettier
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e # v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # v1.7.12
+    hooks:
+      - id: actionlint
+  - repo: local
+    hooks:
+      - id: mypy
+        name: mypy --strict
+        entry: uv run mypy --strict
+        language: system
+        types: [python]
+        exclude: ^(spikes|docs/research)/
+      - id: commit-msg-lint
+        name: commit message lint
+        entry: python3 ops/scripts/commit_msg_lint.py
+        language: system
+        stages: [commit-msg]

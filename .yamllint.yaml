@@ -1,0 +1,12 @@
+---
+extends: default
+rules:
+  line-length:
+    max: 120
+  # `on:` in workflows is not a boolean here.
+  truthy:
+    check-keys: false
+  document-start: disable
+  # prettier writes one space before an inline comment.
+  comments:
+    min-spaces-from-content: 1
