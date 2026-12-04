@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: work-plan
-- Status: Draft (all wave 1 tasks reported; spike S5 hosted-runner criterion and lead re-check of sources pending)
+- Status: Final
 - Author: lead session, from the reports of the wave 1 agents (Opus and Sonnet)
 - Links: [001-plan.md](001-plan.md), [PLAN.md](../../PLAN.md), research records listed below
 
@@ -47,7 +47,7 @@ flowchart LR
 
 ### W1-1. Landing cost under always-on capture (must be settled before M1)
 
-- Finding (sizing F-1, F-2): every ABS Data API response carries a fresh `meta.prepared` value, so no two fetches are byte-identical. The landing key is the SHA-256 of the exact response bytes (DESIGN section 6.1, landing row), so every fetch stores a new full object.
+- Finding (sizing F-1, F-2): the ABS documentation states that `meta.id` changes with every request; `meta.prepared` was observed to differ in one earlier live test (the documentation only calls it the time the message was prepared). Either way no two responses are byte-identical. The landing key is the SHA-256 of the exact response bytes (DESIGN section 6.1, landing row), so every fetch stores a new full object.
 - Checked by the lead against DESIGN.md: the landing key is the raw-byte hash; the example contract has `fallback_poll: "0 */6 * * *"`; the cheap `k2e probe` exists in the design but is built in M4.3, while capture starts in M1. The gap is real for M1 to M3.
 - Size (estimates from documentation, not measured): Labour Force about 230 MB per full fetch (expected case; 2.3 GB high case). At one fetch every 6 hours that is about 1.8 TB over five years; hourly, about 100 TB. With probe-then-fetch the whole landing store is about 14 GB.
 - Options:
@@ -56,7 +56,7 @@ flowchart LR
   3. Slow the per-source fallback poll (for example daily) and accept the remaining growth.
   4. Scope the Labour Force contract to the series the labour market pulse needs, which cuts the payload itself.
 - Lead recommendation: 1 and 4 together; 2 stays in M4. Option 1 changes what ADR 0018 says the landing store holds and the cost model in ADR 0017, so it needs an ADR amendment and the owner's decision (AWS cost).
-- To verify first: that `meta.prepared` is the only field that varies between fetches (needs two real payloads, so it waits for confirmed ABS terms).
+- To verify first: which fields vary between fetches (`meta.id`, `meta.prepared`, anything else). This needs two real payloads, so it waits for confirmed ABS terms.
 
 ### W1-2. ABS archives of past vintages exist (feeds PLAN open item 2)
 
@@ -71,19 +71,20 @@ flowchart LR
 - Finding: MinIO's repository states it is no longer maintained (archived 25 April 2026) and is distributed as source only; no community image is named.
 - Recommendation in the record: SeaweedFS (Apache-2.0, maintained, documented versioning, Object Lock, conditional headers and multipart; a worked Iceberg example in DuckDB's documentation; named in Lakekeeper's documentation). Runner-up RustFS.
 - Constraint: Lakekeeper warns that remote signing is unsafe on SeaweedFS, so the stack uses vended credentials.
+- Gap: DuckDB's SeaweedFS example uses SeaweedFS's own embedded Iceberg REST catalog, not Lakekeeper over SeaweedFS storage. Lakekeeper with SeaweedFS storage and vended credentials is therefore untested by any documentation example and must be proven in spike S1.
 - Unconfirmed: image digests, non-root user, arm64, footprint, per-header conditional write support.
 - Consequence: a new ADR (0034 or later) drafted in wave 2, accepted by the owner (OT8), before the compose stack is built in wave 4. Spike S1 should run against the chosen image, since it tests Iceberg writes.
 
 ### W1-4. Third SDMX publisher: Eurostat (M9)
 
-- Finding: Eurostat permits reuse of data and metadata with acknowledgement and allows modification if stated; its API is stated open for public use. The ECB conditions free reuse on statistics being unmodified, which may clash with a transform pipeline; its API terms pages could not be read.
+- Finding: Eurostat permits reuse of data and metadata with acknowledgement and allows modification if stated, with a mandatory disclaimer of Eurostat's non-responsibility on modified data; its Statistics API (JSON-stat) is stated open for public use, and the same page does not say this explicitly of the SDMX services. The ECB conditions free reuse on statistics (including metadata) being unmodified (confirmed verbatim on 2026-12-04), which may clash with a transform pipeline; its API terms pages could not be read.
 - Constraint: use EU-only datasets; third-party and some non-EU data are excluded. Attribution cites the dataset DOI and access date.
 - OECD: every terms page returned 403. Licence, automated-access terms and the rate limit are unconfirmed; a person must read them before M9. BIS may block an IP address without notice and states no numeric limit, so capture treats a block as a pause.
 
 ### W1-5. ABS and RBA terms for real fixtures (owner task OT1)
 
 - ABS: website material is CC BY 4.0. Whether that covers Data API output is unconfirmed (the API guide has no licence text). No key and no stated rate limit.
-- RBA: statistical tables appear to fall under the "Financial Data" terms rather than CC BY (an inference). Reproduction is allowed without implied endorsement, attributed as "Source: Reserve Bank of Australia [year]".
+- RBA: statistical data is Excluded Material under Section 2 (not CC BY) and is governed by Section 5 (Financial Data terms); this is confirmed, not an inference, although the notice does not use the words "statistical tables". Reproduction is allowed without implied endorsement, attributed as "Source: Reserve Bank of Australia [year]" or "Source: RBA [year]". Extra Section 5 conditions: third-party content needs the third party's consent; no improper commercial exploitation (for example charging for access without saying the data is free on the RBA site); the RBA may withdraw or amend the data. The Cash Rate in F1 is under Section 4, with the same no-endorsement condition. Section 8 allows links "in a way that is fair and legal" but says you must not frame the site or link to it from a site you do not own, which matters for links in a public repository.
 - RBA third-party series are unresolved: the per-series source rows are inside the table files, which agents may not download before terms are confirmed. Warning signs: an F1 Treasury Note series with no stated current source, and pre-2021 history removed from F2 "for commercial reasons".
 - Pages a person must read: the ABS "Attributing ABS material" page; RBA copyright sections 4 to 6; the F1 and F2 source rows. The record ends with a checklist per publisher.
 - Blocks only M0.9a (real fixture slices). Synthetic fixtures cover every test until then.
@@ -115,7 +116,9 @@ flowchart LR
 
 ## Verification status
 
-- No lead re-check of sources has been done yet for the research records. Before any of W1-1 to W1-5 changes DESIGN.md, PLAN.md or an ADR, the lead re-opens the sources for the claims each rests on (research skill, step 4).
-- Several quotes were obtained through a fetch tool that summarises pages; the wording is provisional until re-read.
-- Sizing numbers are estimates from publisher documentation. The record lists ten quantities to measure from real payloads once terms are confirmed.
+- Sources re-opened on 2026-12-04 by an independent verifier; claims, verbatim evidence and corrections are in [005-wave-1-verification.md](005-wave-1-verification.md). The research records were corrected in place.
+- Fully supported: W1-2 (ABS part), W1-5.
+- Partly supported: W1-1 (the per-request change is documented for `meta.id`; `meta.prepared` rests on one live test and the size figures are unmeasured estimates), W1-3 (supported, with the DuckDB and Lakekeeper gap above), W1-4 (supported, with the corrections above).
+- W1-2 RBA part is supported; the APRA part was not re-opened. W1-6 and W1-7 rest on other records and were not part of this check.
+- Still unverified: the ABS "Attributing ABS material" page (did not render); whether `meta.prepared` or any other field varies per request; RBA F1 and F2 per-series sources; ABS Data API licence coverage and rate limits; OECD terms (403) and ECB Data Portal API terms (503); SeaweedFS per-header conditional writes, image digests, non-root user, arm64 and footprint; sizing numbers (estimates).
 - Agent-reported test and lint results are re-run by the lead when the task branches are merged into the wave branch.
