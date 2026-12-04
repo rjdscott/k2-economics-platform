@@ -74,6 +74,17 @@ def test_bootstrap_installs_both_hook_types(scratch: Path) -> None:
     assert (hooks / "commit-msg").is_file()
 
 
+def test_commit_msg_stage_runs_only_the_message_lint(scratch: Path) -> None:
+    # With both hook types installed, file hooks must not run on the message file:
+    # prettier exits non-zero on it and every commit is refused (wave 2 fixes record, R-001).
+    (scratch / "MSG").write_text("fix(core): handle an empty vintage\n")
+    cmd = ["uv", "run", "pre-commit", "run", "--hook-stage", "commit-msg"]
+    r = run([*cmd, "--commit-msg-filename", "MSG"], scratch)
+    print(r.stdout, r.stderr)
+    assert r.returncode == 0
+    assert "prettier" not in r.stdout
+
+
 def test_actionlint_refuses_untrusted_input_in_run(scratch: Path) -> None:
     # Review R-002: a pull request title reaches a `run:` script only through `env:`.
     bad = WORKFLOW.replace("echo hi", 'echo "${{ github.event.pull_request.title }}"')
