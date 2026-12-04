@@ -124,6 +124,34 @@ def test_row_filter_header_row_keeps_preamble(tmp_path: Path) -> None:
     assert path.read_text() == "Title\nseries,value\nB,2\n"
 
 
+@pytest.mark.parametrize(
+    ("body", "kept"),
+    [
+        (b"series,value\r\nA,1\r\nB,2\r\nA,3\r\n", b"series,value\r\nA,1\r\nA,3\r\n"),
+        (b'"series","value"\n"A","1"\n"B","2"\n', b'"series","value"\n"A","1"\n'),
+        (b"\xef\xbb\xbfseries,value\nA,1\nB,2\n", b"\xef\xbb\xbfseries,value\nA,1\n"),
+        (
+            b'series,note\r\nA,"two\r\nlines"\r\nB,"x\ny"\r\nA,"a ""quote"""\r\n',
+            b'series,note\r\nA,"two\r\nlines"\r\nA,"a ""quote"""\r\n',
+        ),
+        (b"series,value\nA,1\nB,2\nA,3", b"series,value\nA,1\nA,3"),
+    ],
+    ids=["CRLF", "quoted fields", "BOM", "embedded line breaks", "no final line break"],
+)
+def test_row_filter_keeps_the_publisher_bytes(tmp_path: Path, body: bytes, kept: bytes) -> None:
+    """R-008: a trim selects whole records of the original bytes and copies them unchanged, so
+    parsers are tested on the publisher's line endings, quoting and BOM (rule 7)."""
+    path = rec(tmp_path, fetch=FakeFetcher(body=body), row_filters={"series": "A"})
+    assert path.read_bytes() == kept
+    assert sidecar_of(tmp_path)["size_bytes"] == len(kept)
+
+
+def test_row_filter_refuses_csv_it_cannot_parse(tmp_path: Path) -> None:
+    body = b"series,value\nA," + b"x" * 200_000 + b"\n"  # a field over the csv module's limit
+    with pytest.raises(RecordError, match="CSV"):
+        rec(tmp_path, fetch=FakeFetcher(body=body), row_filters={"series": "A"})
+
+
 def test_parse_row_filters() -> None:
     assert fixtures.parse_row_filters(["a=1", "b=x=y"]) == {"a": "1", "b": "x=y"}
     with pytest.raises(RecordError):
