@@ -2,8 +2,9 @@
 
 The core (`record_fixture`) is pure apart from the writes it makes under the golden root; the
 fetcher is injected, so tests never touch the network. Invariants: only `https` URLs are
-fetched; the body read is capped; only allowlisted response headers reach disk; the output path
-stays inside the golden root; a file over 1 MB is written only with a stated reason.
+fetched; the body read is capped; only allowlisted response headers reach disk; the payload and
+sidecar paths stay inside the golden root, through no symlink, and are created together and
+exclusively; a file over 1 MB is written only with a stated reason.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from urllib.parse import parse_qsl, urlsplit
 REPOSITORY_URL = "https://github.com/rjdscott/k2-economics-platform"  # O20: contact, no email
 MAX_READ_BYTES = 5 * 1024 * 1024
 MAX_FIXTURE_BYTES = 1024 * 1024
+MAX_NAME_LENGTH = 128  # the name plus SIDECAR_SUFFIX stays well under the 255-byte name limit
+SIDECAR_SUFFIX = ".sidecar.json"
 HEADER_ALLOWLIST = frozenset(
     {
         "cache-control",
@@ -102,15 +105,43 @@ def trim_csv(text: str, filters: Mapping[str, str], header_row: int = 0) -> str:
 
 
 def _output_paths(root: Path, source: str, name: str) -> tuple[Path, Path]:
+    """The payload and sidecar paths, both checked: under the resolved root, through no symlink.
+
+    `resolve()` follows every symlink on the way, a dangling one included, so a path equal to
+    its own resolution has none and stays under the root.
+    """
     if not _SLUG.fullmatch(source):
         raise RecordError(f"invalid source {source!r}")
-    if not _NAME.fullmatch(name):
-        raise RecordError(f"invalid name {name!r}: no path separators, '..' or absolute paths")
+    if not _NAME.fullmatch(name) or len(name) > MAX_NAME_LENGTH or name.endswith(SIDECAR_SUFFIX):
+        raise RecordError(
+            f"invalid name {name!r}: at most {MAX_NAME_LENGTH} characters, no path separators, "
+            f"'..', absolute paths or {SIDECAR_SUFFIX!r} ending"
+        )
     base = root.resolve()
-    payload = (base / source / name).resolve()
-    if not payload.is_relative_to(base):
-        raise RecordError("output path escapes the golden fixtures directory")
-    return payload, payload.with_name(name + ".sidecar.json")
+    paths = base / source / name, base / source / (name + SIDECAR_SUFFIX)
+    if any(path.resolve() != path for path in paths):
+        raise RecordError(
+            "output path escapes the golden fixtures directory or goes through a symlink"
+        )
+    return paths
+
+
+def _create_all(files: list[tuple[Path, bytes]]) -> None:
+    """Create every file exclusively, or none. Mode `x` is O_CREAT | O_EXCL, which refuses an
+    existing file and any symlink, so nothing is overwritten; on any failure the files this
+    call created are removed, so no payload is left without its sidecar."""
+    created: list[Path] = []
+    try:
+        for path, data in files:
+            with path.open("xb") as out:
+                created.append(path)
+                out.write(data)
+    except BaseException as exc:
+        for path in created:
+            path.unlink(missing_ok=True)
+        if isinstance(exc, FileExistsError):
+            raise RecordError(f"{exc.filename} already exists; refusing to overwrite") from exc
+        raise
 
 
 def record_fixture(
@@ -127,8 +158,9 @@ def record_fixture(
 ) -> Path:
     """Fetch `url` via `fetch`, trim, scrub, and write `<root>/<source>/<name>` plus a sidecar.
 
-    Side effects: creates the source directory and two files; refuses to overwrite. Returns the
-    payload path. Raises RecordError on any refusal, before anything is written.
+    Side effects: creates the source directory and two files, both or neither, never
+    overwriting. Returns the payload path. Raises RecordError on any refusal; the name and
+    paths are checked before the fetch.
     """
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
@@ -175,8 +207,8 @@ def record_fixture(
         sidecar["size_reason"] = size_reason
 
     payload_path.parent.mkdir(parents=True, exist_ok=True)
-    payload_path.write_bytes(body)
-    sidecar_path.write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    sidecar_bytes = (json.dumps(sidecar, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    _create_all([(payload_path, body), (sidecar_path, sidecar_bytes)])
     return payload_path
 
 
