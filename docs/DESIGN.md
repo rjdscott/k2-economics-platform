@@ -258,13 +258,13 @@ Versions were checked on 4 December 2026 and are re-verified in the spikes. ADR 
 | Build provenance | GitHub artifact attestations, SLSA Build Level 2 target | | 0025 | Section 12.5 |
 | Contract interoperability | ODCS v3.2.0 export | | 0026 | Section 5.6 |
 
-**Spikes (M0).** Each is timeboxed to 2 days, has runnable exit criteria, and records its result as an ADR with the next free number.
+**Spikes (M0).** Each is timeboxed to 2 days, has runnable exit criteria, and records its result as an ADR under the number reserved for it in the M0 work plan (0029 to 0033, listed in `docs/adr/README.md`).
 
 | Spike | Exit criteria | If it fails | Informs |
 |---|---|---|---|
 | S1 Write path | A script creates a partitioned, sorted table with PyIceberg through Lakekeeper on MinIO, appends rows, reads identical rows from DuckDB through the REST catalog, and reads back `k2e.*` snapshot summary properties unchanged | Revisit ADR 0004 | 0004 |
 | S2 Write-audit-publish | A script appends to an `audit` branch, reads the audit snapshot by id from DuckDB, fast-forwards `main`, shows the behaviour when another commit lands on `main` first, and confirms Lakekeeper ref support | Ledger-gated visibility without branches (section 8.2) | 0004, 0008 |
-| S3 dbt write path | dbt-duckdb reads Iceberg bronze and silver and writes staged Parquet, and `k2e publish` commits it; the same flow is compared with dbt v2 Iceberg catalogs | Adopt dbt v2 catalogs if they passed the comparison; otherwise revisit ADR 0016 | 0016 |
+| S3 dbt write path | dbt-duckdb reads Iceberg bronze and silver and writes staged Parquet, and `k2e publish` commits it; as evidence only, the same flow is compared with dbt v2 Iceberg catalogs in the spike sandbox | The spike record says so and the owner decides. dbt writing Iceberg would break rule 13 (one writer), so it is not a fallback agents may adopt | 0016 |
 | S4 Airflow footprint | Peak `docker stats` memory of the core stack plus Airflow (the components above), while a DAG runs the S1 append and read, is under 4 GB. Enough to accept ADR 0003; M5 re-measures during `make e2e-airflow` | Revisit ADR 0003 before M5; a failed M5 re-measure also reopens it | 0003 |
 | S5 Property-testing compiled dbt SQL | Hypothesis runs the compiled temporal SQL on in-memory DuckDB against the replay oracle, and the temporal suite finishes in under 60 seconds on a standard GitHub Actions runner | Revisit ADR 0016 before M2 | 0016 |
 
@@ -300,6 +300,7 @@ licence:
   confirmed: true
   confirmed_on: 2026-12-04
   evidence: ABS copyright page states CC BY 4.0 for website material
+  redistribution: permitted         # permitted | not_permitted; real fixture bytes need permitted (section 12.5)
 access_terms:                       # automated access, separate from the redistribution licence (section 15)
   automated_access: permitted       # permitted | permission_required | forbidden
   max_requests_per_hour: null       # the publisher's stated limit, read from its page by a person; null if none stated
@@ -489,6 +490,7 @@ The ODCS export maps schema, quality (as ODCS `library` and `custom` rules) and 
   - **Major (breaking):** removed dimension or series; changed type; any change to key dimensions, their order or their codes; changed meaning of a code; removed alias.
   - **Minor:** new series, alias, optional attribute or codelist entry.
   - **Patch:** descriptions, labels, tags, docs, calendar entries.
+  - **`Source` contracts:** a change to `archetype`, `licence.id`, `licence.redistribution`, `access_terms.automated_access` or `access_terms.max_requests_per_hour` is major; a change to documentation fields is patch, and `confirmed_on` and `evidence` in `licence` and `access_terms` are documentation fields, so re-reading a publisher's terms is a patch; any other change is minor.
 - CI fails if the version bump is lower than the classified change.
 - v1 serves one version of each contract. A breaking change ships with a deprecation notice in the catalog and API, and, when series keys change, a `key_mapping` (old key to new key) in the new contract version. The API answers an old key with a 301 redirect to the new key, `Deprecation` and `Link: <notice>; rel="deprecation"` headers, then `Sunset` once removal is scheduled and 410 after the 12-month window (section 10.1, ADR 0023). Rows stored under old keys stay as they are. The catalog shows each dataset's contract version history, built from `k2e contracts diff` (`research/20261204-platform-engineering-best-practices#G-16`).
 - **Attribute-only changes are a reconform, not a vintage.** A contract change that touches only attributes or code mappings (for example a new optional attribute or a changed mapping) is a system-time reconform. It is applied with `k2e correct <id> --reason <text>` and published as kind `correction` (section 8.3): it appends superseding `silver.series` rows, and observation rows only where `row_hash` changes. It never creates a new vintage (`audits/20261204-design-docs#D20`).
@@ -1743,7 +1745,7 @@ flowchart TB
 - On AWS, Postgres and Lakekeeper are reachable only from the platform host, never publicly.
 - **Fixture hygiene and precondition.** The repository is public from the start (owner decision O13, ADR 0027), so every committed fixture is published (owner decision O24):
   - **Real fixtures.** A publisher's real bytes are committed only when its `Source` contract has a confirmed licence that permits redistribution and confirmed access terms (section 5.2); today that is ABS and RBA. They are recorded with `k2e fixtures record`, and recorded response headers are scrubbed against an allowlist.
-  - **Synthetic fixtures.** For every other publisher the repository holds synthetic fixtures: hand-made files with the publisher's real structure and made-up values. They are structurally faithful: built from the publisher's published schema or structure message, which the sidecar names. Their sidecar carries `synthetic: true`. The publisher's real payloads live only in the S3 landing bucket.
+  - **Synthetic fixtures.** For every other publisher the repository holds synthetic fixtures: hand-made files with the publisher's real structure and made-up values. They are structurally faithful: built from the publisher's published documentation of the format and, for SDMX, from the SDMX standard itself, which the sidecar names; not from a fetched structure message unless that publisher's licence permits redistribution. Their sidecar carries `synthetic: true`. The publisher's real payloads live only in the S3 landing bucket.
   - **Real-payload tests.** Every adapter has at least one test against real payloads that runs in `make test-private`, which reads the landing bucket with the owner's read-only credentials and never runs in CI on pull requests. The owner runs it at the gates that name it, and the gate record keeps its output.
   - **For both.** Each `tests/fixtures/golden/{source}/` has an `ATTRIBUTION.md` (for synthetic fixtures it names the structure they follow and says the values are made up); RBA fixtures carry the attribution and no-endorsement notice (section 15); tables with third-party content are not committed. Fixtures are trimmed to small slices, with no file over 1 MB unless its sidecar records why. `test_fixture_hygiene` enforces all of these. M11 re-checks every fixture once more.
 
@@ -1925,7 +1927,7 @@ flowchart TB
 
 Licence is a contract field and a gate.
 
-- `Source.licence = {id, url, confirmed, confirmed_on, evidence}`.
+- `Source.licence = {id, url, confirmed, confirmed_on, evidence, redistribution}`; `redistribution` (`permitted` or `not_permitted`) records whether the licence permits redistribution, which the fixture precondition reads (section 12.5).
 - A dataset may only narrow it, with `licence_override` and `third_party_content: bool`.
 - Lint: `serving.public: true` requires a confirmed source licence and `third_party_content: false`. A product may be public only if every input dataset may be. A product carries the attribution of every input source.
 
