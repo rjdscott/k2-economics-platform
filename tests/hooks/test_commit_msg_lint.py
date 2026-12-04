@@ -68,7 +68,6 @@ def test_pr_title_checked() -> None:
     assert lint("--title", "wip(core): not a type").returncode != 0
 
 
-@pytest.mark.xfail(strict=True, reason="review R-012, fixed in the next commit")
 def test_git_generated_subjects_pass_locally_not_as_titles(tmp_path: Path) -> None:
     # Review R-012: `git revert` and `git commit --fixup` write these; the squash merge drops
     # them, so they pass locally, while the title, which reaches main, stays strict.
