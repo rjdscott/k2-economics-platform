@@ -340,7 +340,6 @@ def test_claude_settings_deny_review_r003(command: str) -> None:
     assert denied(command), command
 
 
-@pytest.mark.xfail(strict=True, reason="re-review R-029 and R-030, rules land next")
 @pytest.mark.parametrize("command", BLOCKED_REREVIEW)
 def test_claude_settings_deny_rereview(command: str) -> None:
     assert denied(command), command
