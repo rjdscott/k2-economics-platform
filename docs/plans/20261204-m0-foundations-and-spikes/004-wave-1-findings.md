@@ -20,7 +20,7 @@ This file is the single place that joins up what wave 1 found. Each finding live
 | pre-M0.12 | `docs/research/20261204-s3-stand-in-image/001-findings.md` | Partly complete: MinIO is no longer maintained; SeaweedFS recommended; Lakekeeper image and SeaweedFS image questions open (W1-3) |
 | OT1 input | `docs/research/20261204-abs-rba-licence-and-access-terms/001-findings.md` | ABS CC BY 4.0 for website material; RBA tables appear to be under Financial Data terms |
 | M0.0 | `docs/adr/0028-yaml-library.md`, `docs/research/20261204-yaml-library/001-findings.md` | ruamel.yaml recommended (Proposed, owner accepts) |
-| M0.17 | `docs/spikes/20261204-s5-dbt-sql-property-tests/`, `docs/adr/0029-property-tests-compiled-temporal-sql.md`, code in `spikes/20261204-s5-dbt-sql-property-tests/` | Pass: E1 to E5 locally; E3 and E4 on a GitHub-hosted runner ([run 47261500233](https://github.com/rjdscott/k2-economics-platform/actions/runs/47261500233)) |
+| M0.17 | `docs/spikes/20261204-s5-dbt-sql-property-tests/`, `docs/adr/0029-property-tests-compiled-temporal-sql.md`, code in `spikes/20261204-s5-dbt-sql-property-tests/` | Pass: E1 to E5 locally; E3 and E4 on two GitHub-hosted runs ([47261500233](https://github.com/rjdscott/k2-economics-platform/actions/runs/47261500233), [47265001066](https://github.com/rjdscott/k2-economics-platform/actions/runs/47265001066)); ADR 0029 sets 50 examples per property on pull requests |
 
 ## How the findings touch the design
 
@@ -101,15 +101,16 @@ flowchart LR
 - Risks: ruamel.yaml appears to have one maintainer and its README warns that a packaging rule change may block future uploads; the pin `>=0.19.1,<0.20` covers the present.
 - Consequences for later tasks: exact decimals in contracts are written as quoted strings, because an unquoted decimal loses digits before validation sees it (`123456789012.123456` became `123456789012.12346` in the test); M0.4 adds a `Decimal` validator that rejects floats, and DESIGN section 5.3's `max_abs` example needs quoted values. M0.2a adds a ruff rule banning `import yaml`, since PyYAML arrives indirectly through pre-commit and yamllint. DESIGN section 4 gains a YAML row once the ADR is Accepted.
 
-### W1-7. Spike S5: property tests on compiled dbt SQL are fast enough, locally and on a hosted runner (ADR 0029, feeds ADR 0016)
+### W1-7. Spike S5: property tests on compiled dbt SQL are fast enough, locally and on hosted runners, at 50 examples per property (ADR 0029, feeds ADR 0016)
 
 - Question: can hypothesis drive the dbt-compiled temporal SQL on in-memory DuckDB against a naive Python replay fast enough to run on every pull request?
 - Result, local machine (28 logical CPUs; versions pinned in the spike lock file): 200 examples per session in 3.7 to 6.7 seconds including one dbt compile (46 to 88 examples a second); the projected full suite for invariants 1 to 5 and 8 at 100 examples per property takes 21 to 27 seconds on fast cores and 38 to 39 seconds on four slow cores, against a 60 second budget.
 - The tests have teeth: five seeded mutants of the temporal SQL (for example `system_from <= S` changed to `<`) are all killed. One mutant survived at first, which exposed a weak generator; each example now also checks "latest as served" at every recorded publish instant.
 - Method findings worth keeping: compile dbt once per session in process; send each example's queries as one `UNION ALL` statement (1.4 to 1.6 times faster); single-core speed matters far more than core count; shrinking a failing example can take about a minute, so a red run can exceed the budget.
 - Result, GitHub-hosted standard runner ([run 47261500233](https://github.com/rjdscott/k2-economics-platform/actions/runs/47261500233), `spikes.yml` on pull request 2): `nproc=4`, AMD EPYC 9V74; dbt compile 3.45 seconds; 200 examples, 0 failures, 18.55 ms per example; `session_seconds=7.584`, shell `real 0m7.937s`: E1 and E3 pass. Projected suite 36.9 seconds at 100 examples per property, largest PR count that fits 177: E4 passes. The `sys-visible` mutant is killed on the first example: E2 passes. The spike passes inside its timebox.
-- What the hosted run changed: time per example was better than the slowest local cores, but the compile was slower than any local run, so the margin is 36.9 of 60 seconds, from one run.
-- ADR 0029 (Proposed, now waiting only on owner acceptance, OT4): 100 examples per property on pull requests, 1,000 nightly, boundary mutants for each temporal macro nightly, with a stated fallback if a hosted runner is slower. ADR 0016 stays Proposed; it also waits on spike S3.
+- Result, second hosted run ([run 47265001066](https://github.com/rjdscott/k2-economics-platform/actions/runs/47265001066), same workflow, head `139bd3c`): `nproc=4`, AMD EPYC 7763; dbt compile 4.61 seconds; 200 examples, 0 failures, 29.14 ms per example; `session_seconds=10.976`, shell `real 0m11.457s`; projected suite 56.3 seconds at 100 examples per property, largest PR count that fits 107. E1 to E4 pass again.
+- What the hosted runs changed: the same runner label landed on two CPU models 1.6 times apart per example, and both compiles were slower than any local run. At 100 examples per property the slower runner leaves 3.7 of 60 seconds; at 50 it projects 33.0 seconds (22.1 on the faster one).
+- ADR 0029 (Proposed, waiting only on owner acceptance, OT4), revised by lead ruling 3: 50 examples per property on pull requests, 1,000 nightly, boundary mutants for each temporal macro nightly; the PR count never goes below 50, and ADR 0016 is reopened if 50 does not fit. ADR 0016 stays Proposed; it also waits on spike S3.
 
 ## Findings that need no decision
 

@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: spike
-- Status: Pass (E1 to E5; E3 on run 47261500233, see [002-results.md](002-results.md))
+- Status: Pass (E1 to E5; E3 on runs 47261500233 and 47265001066, see [002-results.md](002-results.md))
 - Author: lead session; agents used: Opus (spike agent: charter, code, results, ADR 0029 draft), Opus (independent charter review)
 - Links: decides [ADR 0016](../../adr/0016-dbt-owns-silver-and-gold.md) with S3; result ADR 0029 (reserved); [M0 plan](../../plans/20261204-m0-foundations-and-spikes/001-plan.md) task M0.17 and section "Spikes", S5; [PLAN.md](../../PLAN.md) task M0.17; DESIGN.md sections 6.3 to 6.5 and 12.3; code in `spikes/20261204-s5-dbt-sql-property-tests/`
 
