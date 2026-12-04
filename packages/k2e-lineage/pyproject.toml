@@ -1,0 +1,11 @@
+[project]
+name = "k2e-lineage"
+version = "0.1.0"
+description = "K2 Economics Platform OpenLineage emitter, file transport"
+requires-python = ">=3.12"
+# ADR 0009: the OpenLineage client with file transport.
+dependencies = ["openlineage-python>=1.55.0,<1.56"]
+
+[build-system]
+requires = ["uv_build>=0.9.25,<0.10"]
+build-backend = "uv_build"
