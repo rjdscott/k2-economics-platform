@@ -242,6 +242,42 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
     ("archetype closed", "Source", ("archetype",), "ckan", ("archetype",), "'sdmx'"),
     ("base_url http", "Source", ("base_url",), "http://abs.gov.au/", ("base_url",), "https"),
     ("title empty", "Source", ("title",), "", ("title",), "at least 1 character"),
+    # R-004: blank text is no text, so blank evidence cannot satisfy the licence and
+    # access-terms gate (CLAUDE.md rule 11).
+    ("title blank", "Source", ("title",), " ", ("title",), "non-space"),
+    ("attribution blank", "Source", ("attribution",), " ", ("attribution",), "non-space"),
+    (
+        "licence evidence blank",
+        "Source",
+        ("licence", "evidence"),
+        " ",
+        ("licence", "evidence"),
+        "non-space",
+    ),
+    (
+        "licence evidence tab",
+        "Source",
+        ("licence", "evidence"),
+        "\t",
+        ("licence", "evidence"),
+        "non-space",
+    ),
+    (
+        "access terms evidence blank",
+        "Source",
+        ("access_terms", "evidence"),
+        " ",
+        ("access_terms", "evidence"),
+        "non-space",
+    ),
+    (
+        "access terms evidence tab",
+        "Source",
+        ("access_terms", "evidence"),
+        "\t",
+        ("access_terms", "evidence"),
+        "non-space",
+    ),
     ("attribution missing", "Source", ("attribution",), DROP, ("attribution",), "required"),
     (
         "redistribution closed",
@@ -327,6 +363,7 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
     ("unknown field", "Dataset", ("ingest", "full"), True, ("ingest", "full"), "Extra"),
     ("id without dataset part", "Dataset", ("id",), "abs", ("id",), "pattern"),
     ("id of another source", "Dataset", ("source",), "rba", ("source",), "first part"),
+    ("description blank", "Dataset", ("description",), " \n", ("description",), "non-space"),
     ("owner with space", "Dataset", ("owner",), "data team", ("owner",), "pattern"),
     ("tag upper case", "Dataset", ("tags", 0), "Prices", ("tags", 0), "pattern"),
     (
@@ -787,6 +824,7 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
         "pattern",
     ),
     ("note empty", "Calendar", ("entries", 0, "note"), "", ("entries", 0, "note"), "at least 1"),
+    ("note blank", "Calendar", ("entries", 0, "note"), "\n", ("entries", 0, "note"), "non-space"),
 ]
 
 
