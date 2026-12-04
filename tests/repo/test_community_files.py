@@ -34,7 +34,9 @@ def test_community_files() -> None:
     readme = (ROOT / "README.md").read_text()
     for link in ("LICENSE", "CONTRIBUTING.md", "SECURITY.md"):
         assert f"]({link})" in readme, f"README does not link {link}"
-    assert "api.securityscorecards.io" in readme, "README lacks the Scorecard badge"
+    # Badge host from the OpenSSF Scorecard README (read 2026-12-04).
+    badge = "https://api.scorecard.dev/projects/github.com/rjdscott/k2-economics-platform/badge"
+    assert badge in readme, "README lacks the Scorecard badge"
 
     for name in FILES[1:]:
         assert not EMAIL.search((ROOT / name).read_text()), f"email address in {name}"
