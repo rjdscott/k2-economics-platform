@@ -12,6 +12,7 @@ dev = [
     "ruff>=0.9,<1",
     "mypy>=1.14,<2",
     "pre-commit>=4,<5",
+    "ruamel.yaml>=0.19.1,<0.20",
 ]
 
 [tool.uv]
@@ -26,6 +27,7 @@ k2e-cli = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "tests"]
+markers = ["integration: needs the compose stack; excluded from make test"]
 
 [tool.coverage.run]
 # Measure package source, unimported modules included; never the tests (review R-009).
@@ -39,6 +41,12 @@ include_namespace_packages = true
 line-length = 100
 # Throwaway spike code is not product code (spikes/README.md).
 extend-exclude = ["spikes"]
+
+[tool.ruff.lint]
+extend-select = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"yaml".msg = "ADR 0028: import ruamel.yaml. PyYAML is present only through pre-commit and yamllint."
 
 [tool.mypy]
 strict = true

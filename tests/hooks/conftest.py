@@ -30,7 +30,7 @@ def run(
 ) -> subprocess.CompletedProcess[str]:
     # UV_PROJECT points `uv run` in a scratch repo at the workspace environment.
     env = {**os.environ, **GIT_ENV, "UV_PROJECT": str(ROOT), **(extra_env or {})}
-    return subprocess.run(args, cwd=cwd, env=env, capture_output=True, text=True)
+    return subprocess.run(args, cwd=cwd, env=env, check=False, capture_output=True, text=True)
 
 
 @pytest.fixture

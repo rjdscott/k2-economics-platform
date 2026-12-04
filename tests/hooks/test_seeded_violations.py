@@ -11,9 +11,8 @@ import pytest
 from .conftest import run
 
 # The gitleaks seed is assembled at run time so no secret-shaped string is ever committed.
-FAKE_KEY = "AKIA" + "IOSFODNN7" + "EXAMPLE"
-FAKE_SECRET = "wJalrXUtnFEMI" + "/K7MDENG/bPxRfiCYEXAMPLEKEY"
-SECRET = f'aws_access_key_id = "{FAKE_KEY}"\naws_secret_access_key = "{FAKE_SECRET}"\n'
+FAKE_TOKEN = "ghp_" + "q8Zr2LkP4mXv" + "9TbN7cYd1WsE" + "5HjF3aGu6QiO"
+SECRET = f'github_token = "{FAKE_TOKEN}"\n'
 WORKFLOW = "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
 
 # hook id -> (file, bad content, clean content)

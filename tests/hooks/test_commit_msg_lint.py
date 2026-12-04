@@ -10,7 +10,9 @@ SCRIPT = ROOT / "ops" / "scripts" / "commit_msg_lint.py"
 
 
 def lint(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args], check=False, capture_output=True, text=True
+    )
 
 
 def git(repo: Path, *args: str) -> str:
@@ -37,12 +39,20 @@ def test_range_skips_merge_commits(tmp_path: Path) -> None:
     git(tmp_path, "merge", "-q", "--no-ff", "-m", "Merge branch 'topic'", "topic")
     rng = f"{base}..HEAD"
     r = subprocess.run(
-        [sys.executable, str(SCRIPT), "--range", rng], cwd=tmp_path, capture_output=True, text=True
+        [sys.executable, str(SCRIPT), "--range", rng],
+        cwd=tmp_path,
+        check=False,
+        capture_output=True,
+        text=True,
     )
     assert r.returncode == 0, r.stdout + r.stderr
     commit(tmp_path, "oops not conventional", "bad")
     r = subprocess.run(
-        [sys.executable, str(SCRIPT), "--range", rng], cwd=tmp_path, capture_output=True, text=True
+        [sys.executable, str(SCRIPT), "--range", rng],
+        cwd=tmp_path,
+        check=False,
+        capture_output=True,
+        text=True,
     )
     assert r.returncode != 0
 
