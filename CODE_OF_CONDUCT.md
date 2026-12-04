@@ -22,4 +22,4 @@ Report conduct concerns privately through GitHub: open the repository's Security
 
 ## Attribution
 
-Adapted from the Contributor Covenant, version 2.1, which is available under CC BY 4.0.
+Adapted from the [Contributor Covenant, version 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct/), which is available under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
