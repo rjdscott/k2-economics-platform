@@ -1,6 +1,7 @@
 """M0.7: `assert_emits_signals` passes for a step that emits all four signals with correlated
 ids, and names the missing signal otherwise (CLAUDE.md rule 10, DESIGN 11.1, ADR 0024)."""
 
+import re
 from collections.abc import Callable
 from contextlib import ExitStack
 from datetime import UTC, datetime
@@ -21,8 +22,13 @@ IDS = {"run_id": RUN_ID, "dataset_id": "abs.cpi", "vintage_id": "abs.cpi.2026-10
 tracer = trace.get_tracer("k2e.tests")
 meter = metrics.get_meter("k2e.tests")
 rows_appended = meter.create_counter("k2e_rows_appended_total")
-# Created by the FastAPI OpenTelemetry instrumentation in M7; stood in for here.
-http_duration = meter.create_histogram("http.server.request.duration", unit="s")
+# Created by the FastAPI OpenTelemetry instrumentation in M7, whose meter is named after its
+# module; stood in for here.
+http_duration = metrics.get_meter("opentelemetry.instrumentation.fastapi").create_histogram(
+    "http.server.request.duration", unit="s"
+)
+# R-027: step metrics named without the k2e_ prefix.
+unprefixed = {name: meter.create_counter(name) for name in ("rows_appended", "k2e.rows_appended")}
 
 
 def sample_step(
@@ -103,3 +109,23 @@ def test_instrumentation_metric_is_exempt() -> None:
         sample_step()
 
     assert_emits_signals(step, **IDS)
+
+
+@pytest.mark.parametrize("name", ["rows_appended", "k2e.rows_appended"])
+@pytest.mark.parametrize(
+    ("labels", "reason"),
+    [({"dataset_id": IDS["dataset_id"], "run_id": RUN_ID}, "'run_id'"), ({}, "not named k2e_")],
+    ids=["disallowed label", "allowed labels"],
+)
+def test_step_metric_without_k2e_prefix_raises(
+    name: str, labels: dict[str, str], reason: str
+) -> None:
+    """R-027: only OpenTelemetry instrumentation is exempt, so a step metric cannot escape the
+    label allowlist by being named without the `k2e_` prefix."""
+
+    def step() -> None:
+        unprefixed[name].add(1, labels)
+        sample_step()
+
+    with pytest.raises(AssertionError, match=rf"(?m)^- metric: {re.escape(name)} .*{reason}"):
+        assert_emits_signals(step, **IDS)
