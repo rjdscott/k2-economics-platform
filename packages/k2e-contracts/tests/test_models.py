@@ -36,19 +36,14 @@ def load(name: str) -> Doc:
     return load_text((EXAMPLES / name).read_text())
 
 
-# DESIGN 5.3 writes these thresholds unquoted, so they load as floats (see
-# `test_design_dataset_example_needs_quoted_max_abs`); the valid base quotes them.
-UNQUOTED_MAX_ABS = "{percent: 0.5, index: 1.0}"
 MAX_ABS: Loc = ("quality", "warning", 1, "revision_magnitude", "max_abs")
 
 
 def base(kind: str) -> Doc:
     """The DESIGN example of `kind`, as the valid starting point of every invalid case."""
-    if kind == "Dataset":
-        text = (EXAMPLES / "dataset.yaml").read_text()
-        assert text.count(UNQUOTED_MAX_ABS) == 1
-        return load_text(text.replace(UNQUOTED_MAX_ABS, '{percent: "0.5", index: "1.0"}'))
-    return load({"Source": "source.yaml", "Calendar": "calendar.yaml"}[kind])
+    return load(
+        {"Source": "source.yaml", "Dataset": "dataset.yaml", "Calendar": "calendar.yaml"}[kind]
+    )
 
 
 def validation_errors(kind: str, doc: Doc) -> list[tuple[Loc, str]]:
@@ -126,17 +121,6 @@ def test_dataset_example_values() -> None:
     assert dataset.serving.featured_series == ["headline_yoy", "trimmed_mean_yoy"]
 
 
-def test_design_dataset_example_needs_quoted_max_abs() -> None:
-    """DESIGN 5.3 as written is invalid: its `max_abs` values load as floats (ADR 0028).
-
-    Reported as a DESIGN contradiction, not absorbed by the model: an exact-decimal field
-    takes no float, and quoting the two values is the only change the example needs.
-    """
-    errors = validation_errors("Dataset", load("dataset.yaml"))
-    assert [loc for loc, _ in errors] == [(*MAX_ABS, "percent"), (*MAX_ABS, "index")]
-    assert all("quoted" in message for _, message in errors)
-
-
 def test_exact_decimal_keeps_every_digit_of_a_quoted_value() -> None:
     # The 18-digit case of ADR 0028.
     doc = mutated(base("Dataset"), (*MAX_ABS, "percent"), "123456789012.123456")
@@ -146,6 +130,7 @@ def test_exact_decimal_keeps_every_digit_of_a_quoted_value() -> None:
 
 
 def test_exact_decimal_rejects_an_unquoted_value_that_lost_digits() -> None:
+    """An unquoted decimal reaches the model as a float and fails with "quote it"."""
     loaded = load_text("percent: 123456789012.123456\n")["percent"]
     assert repr(float(loaded)) == "123456789012.12346"  # rounded by the loader (ADR 0028)
     errors = validation_errors("Dataset", mutated(base("Dataset"), (*MAX_ABS, "percent"), loaded))

@@ -365,7 +365,7 @@ quality:                            # standard checks are always generated (sect
     - codes_in_codelist: [TSEST, REGION, FREQ, OBS_STATUS]
   warning:
     - row_count_change: {max_pct: 20}
-    - revision_magnitude: {max_abs: {percent: 0.5, index: 1.0}}  # absolute units per conformed unit
+    - revision_magnitude: {max_abs: {percent: "0.5", index: "1.0"}}  # absolute units per conformed unit
     - series_discontinued: {}       # evaluated on full payloads only
 
 sla:
@@ -376,6 +376,8 @@ serving:
   public: true                      # allowed: Source licence confirmed, third_party_content false
   featured_series: [headline_yoy, trimmed_mean_yoy]
 ```
+
+Exact decimals in contracts, such as the `max_abs` thresholds above, are written as quoted strings: an unquoted YAML decimal loads as a binary float and can lose digits before validation, so the contract models reject a float (ADR 0028).
 
 A dataset with an incremental fetch declares `completeness: partial` and:
 

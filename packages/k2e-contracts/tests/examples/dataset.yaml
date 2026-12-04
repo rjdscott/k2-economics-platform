@@ -47,7 +47,7 @@ quality:                            # standard checks are always generated (sect
     - codes_in_codelist: [TSEST, REGION, FREQ, OBS_STATUS]
   warning:
     - row_count_change: {max_pct: 20}
-    - revision_magnitude: {max_abs: {percent: 0.5, index: 1.0}}  # absolute units per conformed unit
+    - revision_magnitude: {max_abs: {percent: "0.5", index: "1.0"}}  # absolute units per conformed unit
     - series_discontinued: {}       # evaluated on full payloads only
 
 sla:
