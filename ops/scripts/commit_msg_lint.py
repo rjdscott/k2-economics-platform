@@ -44,7 +44,8 @@ def main() -> int:
             subjects = f.read().splitlines()[:1]
     else:
         p.error("give FILE, --title or --range")
-    return 0 if all([check(s) for s in subjects]) else 1
+    failed = [s for s in subjects if not check(s)]  # check every subject, report all
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
