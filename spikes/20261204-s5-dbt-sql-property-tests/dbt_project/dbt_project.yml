@@ -1,0 +1,8 @@
+name: s5
+version: "0.0.0"
+config-version: 2
+profile: s5
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+flags:
+  send_anonymous_usage_stats: false

@@ -1,0 +1,8 @@
+{
+  "name": "k2e-workspace",
+  "private": true,
+  "packageManager": "pnpm@12.22.0",
+  "devDependencies": {
+    "prettier": "3.10.1"
+  }
+}

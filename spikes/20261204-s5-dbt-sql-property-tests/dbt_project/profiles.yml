@@ -1,0 +1,7 @@
+s5:
+  target: mem
+  outputs:
+    mem:
+      type: duckdb
+      path: ":memory:"
+      threads: 1

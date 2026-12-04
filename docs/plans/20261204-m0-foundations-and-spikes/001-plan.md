@@ -41,7 +41,7 @@ Demo (PLAN section 2): `make bootstrap && make up && make ci`, then `make repo-c
 - **Starting work.** A task starts when its PLAN dependencies are merged; every part of a split task waits for the PLAN task's dependencies, so the waves below follow PLAN.md as revised. Under the PLAN convention a task without `[P]` (M0.2, M0.3) depends on every earlier task in the list; M0.5 and M0.6 are `[P]` (lead ruling on the open items), so the contracts chain does not wait for the review-enforcement tasks.
 - **Lint before CI exists (R-14).** M0.2a merges first in wave 2. Until M0.3.2 merges, each PR description pastes the output of `make lint` (before M0.2a: `uv run ruff check`, `uv run ruff format --check` and `uv run mypy --strict`), and the reviewer agent re-runs it.
 - **Shared files.** `uv.lock` is regenerated with `uv lock` after merging `main`, never hand-merged. Every `docs/**/LOG.md` is append-only; `.gitattributes` (M0.1) sets `merge=union` on them, which helps local merges only, because GitHub's merge ignores merge drivers and wave 1 runs before M0.1 lands; a LOG conflict is resolved by hand when `main` is merged into the branch, keeping both rows (R-20). The `Makefile`, `k2e_cli/main.py`, `.pre-commit-config.yaml`, `ci.yml` and the root `pyproject.toml` have at most one editor per wave, with one exception: in wave 4, M0.3d and M0.12 add different `Makefile` targets, and whichever merges second merges `main` and keeps both. A task that edits one of these files also waits for the file's previous editor to merge.
-- **ADR numbers.** Reserved so parallel PRs never collide, and listed in `docs/adr/README.md`: 0028 YAML library (M0.0), 0029 S5 result, 0030 S1 result, 0031 S2 result, 0032 S3 result, 0033 S4 result. Any other ADR, such as an S3 stand-in ADR from the pre-M0.12 research, takes the next free number (0034 onward). A reserved number that ends up unused stays unused.
+- **ADR numbers.** Reserved so parallel PRs never collide, and listed in `docs/adr/README.md`: 0028 YAML library (M0.0), 0029 S5 result, 0030 S1 result, 0031 S2 result, 0032 S3 result, 0033 S4 result, 0034 S6 result (S3 stand-in). Any other ADR takes the next free number (0035 onward). A reserved number that ends up unused stays unused.
 - **ADR status lines (R-19).** Each result-ADR PR edits only the status lines its outcome changes. After the owner's acceptance comment on that PR (OT4), its agent sets the status, removes the `Accepted when:` line and appends the `docs/adr/LOG.md` row before the owner merges. The gate PR updates the status sentence in DESIGN section 4 and the M0 spike sentence in `docs/spikes/README.md`.
 - **Agents.** Opus for design-heavy tasks (contracts, observability, hygiene, synthetic fixtures, spikes), Sonnet for mechanical and research tasks. A reviewer agent runs `/peer-review` on every PR before the owner reads it.
 
@@ -59,6 +59,7 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 | M0.11 | Sizing research | 1 | Agent (Sonnet) | none |
 | M0.17 | Spike S5, property-testing compiled dbt SQL | 1 | Agent (Opus) | none |
 | pre-M0.12 | S3 stand-in image research (MinIO status) | 1 | Agent (Sonnet) | none |
+| M0.18 | Spike S6, S3 stand-in tournament; result ADR 0034 | 2 | Agent (Opus); owner accepts ADR 0034 (OT8) | none (proposed PLAN task); uses the pre-M0.12 record |
 | M0.2a | Make, third-party hooks, commit-message lint, YAML library | 2 | Agent (Sonnet) | M0.0, M0.1 |
 | M0.3b | Review enforcement and agent guardrails | 2 | Agent (Sonnet); owner go-ahead OT5 | M0.1 |
 | M0.4a | Contract models: Source, Dataset, Calendar | 2 | Agent (Opus) | M0.1 |
@@ -69,7 +70,7 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 | M0.3.1 | Security workflows: CodeQL, dependency review, Scorecard | 4 | Agent (Sonnet) | M0.2 |
 | M0.3.2 | CI skeleton: `ci.yml`, coverage floor, dependency scan, Renovate and pnpm policy | 4 | Agent (Sonnet) | M0.2 |
 | M0.3d | `make repo-check` | 4 | Agent (Sonnet) | M0.2, M0.3c |
-| M0.12 | Compose core stack | 4 | Agent (Sonnet) | M0.2; pre-M0.12 result |
+| M0.12 | Compose core stack | 4 | Agent (Sonnet) | M0.2; ADR 0034 accepted (OT8) |
 | M0.5 | `k2e contracts lint` | 4 | Agent (Opus) | M0.0, M0.4; follows M0.2b on `.pre-commit-config.yaml` |
 | M0.6 | `k2e contracts build` and `diff`; the `contracts` CI job | 5 | Agent (Opus) | M0.3, M0.5 |
 | M0.8b | Fixture hygiene and precondition | 5 | Agent (Opus) | M0.8a; M0.4, M0.5 |
@@ -127,6 +128,11 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 - Files: `docs/research/YYYYMMDD-s3-stand-in-image/001-findings.md`, `docs/research/LOG.md`.
 - Question: does MinIO still publish a maintained community image that can be pinned by digest and run as non-root, with versioning and Object Lock (needed by M1.4's tests)? Does the Lakekeeper image run as non-root and expose a health endpoint? If MinIO has no maintained image, the record compares replacements, and an ADR (next free number) records the choice for the owner to accept (lead ruling 9; "Ask before" because it changes a compose component).
 - Proves done: the record answers both questions with sources; the ADR exists if a replacement is needed.
+- Outcome (wave 1): partly complete; MinIO is unmaintained. The choice moves to spike S6 (M0.18) and its result ADR 0034 (O37, lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)).
+
+**M0.18 Spike S6, S3 stand-in tournament.** Branch `spike/m0-18-s6-s3-stand-in`. See "Spikes". Proposed as a new PLAN task (see "Proposed changes to PLAN.md").
+- Files: `spikes/YYYYMMDD-s6-s3-stand-in/` (run script, spike-local compose file, lock file), `docs/spikes/YYYYMMDD-s6-s3-stand-in/{001-charter.md,002-results.md}`, `docs/spikes/LOG.md`, `docs/adr/0034-*.md`, `docs/adr/LOG.md`.
+- Needs Docker on the agent's machine. Creates no AWS resources.
 
 **M0.2a Make, third-party hooks and commit-message lint.** Branch `build/m0-2a-make-precommit`.
 - Failing test first: `tests/hooks/test_seeded_violations.py::test_hook_fails_on_seeded_violation[<hook>]` and `::test_hook_passes_on_clean_input[<hook>]` for ruff, ruff-format, mypy, yamllint, prettier, gitleaks, actionlint and `commit-msg-lint`. Each case runs in a scratch git repository in `tmp_path` with this repository's hook config, stages the seed, and runs the hook with its own stage and arguments: gitleaks scans staged changes, and `commit-msg-lint` runs at the `commit-msg` stage with a message file (R-15). The gitleaks seed is assembled from fragments at run time, so no secret-shaped string is committed or pushed. `tests/hooks/test_commit_msg_lint.py::test_range_skips_merge_commits` and `::test_pr_title_checked` (R-04).
@@ -182,7 +188,7 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 - Files: `ops/scripts/repo_check.py`, `Makefile` (`repo-check`), `tests/repo/test_repo_check.py`, `tests/repo/gh_api/*.json` (responses recorded with `gh api --method GET` from this repository, trimmed, with no token and no email address).
 - Proves done: `uv run pytest tests/repo/test_repo_check.py`; `make repo-check` exits 0 after OT2.
 
-**M0.12 Compose core stack.** Branch `build/m0-12-compose-core`. "Ask before" item: adds Postgres 16, an S3 stand-in (MinIO unless the pre-M0.12 research and its ADR say otherwise) and Lakekeeper to the stack (DESIGN 13), while ADR 0004 is still Proposed.
+**M0.12 Compose core stack.** Branch `build/m0-12-compose-core`. "Ask before" item: adds Postgres 16, the S3 stand-in that ADR 0034 chooses (S6) and Lakekeeper to the stack (DESIGN 13), while ADR 0004 is still Proposed.
 - Failing test first: `tests/integration/test_core_stack_healthy.py::test_core_stack_healthy` (each service reports healthy; databases `k2e` and `lakekeeper` exist, checked with `docker compose exec postgres psql`; no container runs as root, checked with `docker inspect`; both through `subprocess`, so no new dependency, R-25). Marked `integration`, so `make test` skips it.
 - Files: `ops/compose/compose.yaml` (images pinned by digest, `user:` set, healthchecks, Lakekeeper migrate step), `ops/compose/postgres-init.sql`, `Makefile` (`up`, `down`), `.env.example` (placeholder credentials only), the test.
 - Proves done: `make up && uv run pytest tests/integration/test_core_stack_healthy.py && make down`; `make lint` passes, so `image-check` (M0.2b, already merged) accepts the compose file (R-13).
@@ -236,7 +242,7 @@ Already done or decided: O27 (git identity; the local email and the root commit 
 | OT5 | Give the M0.3b agent a direct go-ahead, in its session, to write `.claude/settings.json` (ruling 7) | M0.3b, and through it M1 | Everything else in M0, the contracts and fixtures chain included |
 | OT6 | Approve any spike timebox extension | That extension only | At the end of the timebox the spike is recorded as fail |
 | OT7 | Choose the `CODE_OF_CONDUCT.md` enforcement contact without an email address (O20) | Nothing | M0.3c ships with "contact the maintainer through GitHub" |
-| OT8 | Accept the S3 stand-in ADR, if the pre-M0.12 research finds MinIO unmaintained (ruling 9) | M0.12 | Waves 2 and 3 |
+| OT8 | Accept ADR 0034, the S3 stand-in, from the S6 tournament record (O37; lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)) | M0.12, and through it S1 to S4 | Waves 2 and 3, S6 included |
 | OT9 | Decide, only if they arise: an S3 spike failure (ruling 6); AC6 if no RBA table without third-party series exists (R-28); AC9 if dependency review cannot run on push (ruling 2) | The gate, in that case only | Everything else |
 
 ## Wave schedule
@@ -244,9 +250,9 @@ Already done or decided: O27 (git identity; the local email and the root commit 
 | Wave | Parallel tasks, one agent each | Starts when |
 |---|---|---|
 | 1 | M0.0, M0.1, M0.3c, M0.10, M0.10b, M0.11, M0.17 (S5), pre-M0.12 | Now. Nothing from the owner |
-| 2 | M0.2a (merges first), M0.3b, M0.4a, M0.7, M0.8a | M0.0 and M0.1 merged; M0.3b also needs OT5 |
+| 2 | M0.2a (merges first), M0.3b, M0.4a, M0.7, M0.8a, M0.18 (S6) | M0.0 and M0.1 merged; M0.3b also needs OT5; S6 needs nothing merged |
 | 3 | M0.2b, M0.4b | M0.2a and M0.4a merged |
-| 4 | M0.3.1, M0.3.2, M0.3d, M0.12, M0.5 | M0.2b merged, so M0.2 is complete; M0.3d also needs M0.3c; M0.12 also needs pre-M0.12 (and OT8 if a replacement was chosen); M0.5 needs M0.4b (PLAN) and follows M0.2b on `.pre-commit-config.yaml` |
+| 4 | M0.3.1, M0.3.2, M0.3d, M0.12, M0.5 | M0.2b merged, so M0.2 is complete; M0.3d also needs M0.3c; M0.12 also needs ADR 0034 accepted (OT8), which follows S6; M0.5 needs M0.4b (PLAN) and follows M0.2b on `.pre-commit-config.yaml` |
 | 5 | M0.6, M0.8b, M0.13 (S1) | M0.6: M0.3.1, M0.3.2 and M0.5 merged. M0.8b: M0.5 merged. S1: M0.11 and M0.12 merged |
 | 6 | M0.9a, M0.9b, M0.14 (S2), M0.15 (S3), M0.16 (S4) | M0.8b merged (M0.9a, M0.9b); M0.9a records only after OT1; M0.9b also needs M0.10b; M0.13 merged (S2 to S4) |
 | Gate | `/gate`, `/retro` | All merged; OT2 and OT4 done |
@@ -320,6 +326,9 @@ flowchart LR
     PRE["pre-M0.12 S3 stand-in image research"]
     S5["M0.17 S5 property-testing compiled SQL"]
   end
+  subgraph W2["Wave 2"]
+    S6["M0.18 S6 S3 stand-in tournament"]
+  end
   T02B["M0.2b Local hooks, wave 3"]
   T08B["M0.8b Fixture hygiene, wave 5"]
   subgraph W4["Wave 4"]
@@ -336,12 +345,17 @@ flowchart LR
     T09B["M0.9b Synthetic OECD, BIS and third publisher"]
   end
   OT1["Owner OT1: confirm ABS and RBA terms"]
+  OT8["Owner OT8: accept ADR 0034"]
+  A34["ADR 0034 S3 stand-in"]
   A3["ADR 0003 Airflow"]
   A4["ADR 0004 Iceberg, Lakekeeper, DuckDB"]
   A8["ADR 0008 Quality and WAP"]
   A16["ADR 0016 dbt owns silver and gold"]
   T02B --> T12
-  PRE --> T12
+  PRE --> S6
+  S6 -.->|"decides"| A34
+  A34 --> OT8
+  OT8 --> T12
   T11 --> S1
   T12 --> S1
   S1 --> S2
@@ -361,10 +375,10 @@ flowchart LR
 
 ## Spikes
 
-Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-charter.md` holds the exit criteria below and is reviewed by an independent Opus agent before any code; results go in `002-results.md`; code lives only in `spikes/YYYYMMDD-sN-slug/` (YYYYMMDD is the day the spike starts), with dependencies pinned in PEP 723 script metadata or a spike-local environment, never in the workspace lock. Timebox 2 days each; at the end, unmet criteria are `fail` and the fallback is recorded. S1 to S4 run against the M0.12 stack (`make up`) and need Docker on the agent's machine. If S1 adopts a fallback, the S2 to S4 charters go back for review before any code (R-18).
+Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-charter.md` holds the exit criteria below and is reviewed by an independent Opus agent before any code; results go in `002-results.md`; code lives only in `spikes/YYYYMMDD-sN-slug/` (YYYYMMDD is the day the spike starts), with dependencies pinned in PEP 723 script metadata or a spike-local environment, never in the workspace lock. Timebox 2 days each; at the end, unmet criteria are `fail` and the fallback is recorded. S1 to S4 run against the M0.12 stack (`make up`) and need Docker on the agent's machine; S6 runs on its own throwaway stack, before M0.12 exists. If S1 adopts a fallback, the S2 to S4 charters go back for review before any code (R-18).
 
 **S1, write path (M0.13).** Code `spikes/YYYYMMDD-s1-write-path/`. Decides ADR 0004 with S2; result ADR 0030.
-- Question: can PyIceberg create a partitioned, sorted Iceberg v2 table in Lakekeeper on MinIO, append with `k2e.*` snapshot summary properties, and can DuckDB read exactly those rows back through the REST catalog by snapshot id and by timestamp?
+- Question: can PyIceberg create a partitioned, sorted Iceberg v2 table in Lakekeeper on the S3 stand-in that ADR 0034 chose, append with `k2e.*` snapshot summary properties, and can DuckDB read exactly those rows back through the REST catalog by snapshot id and by timestamp?
 - E1. `uv run spikes/YYYYMMDD-s1-write-path/run.py` creates the table with the partition spec and sort order chosen from the M0.11 record and asserts both on the loaded table.
 - E2. Two appends, each with summary properties `k2e.publish_id` and `k2e.run_id`; the script asserts each snapshot's summary returns them unchanged.
 - E3. DuckDB (pinned, iceberg extension installed explicitly, auto-install and auto-load off) attaches the Lakekeeper REST catalog; reads at snapshot 1 and snapshot 2 by id equal the first input and both inputs, compared as sorted Arrow tables including a `decimal(38,12)` value column and a date period column.
@@ -405,6 +419,16 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 - E3. On a GitHub-hosted standard runner (`spikes.yml`), E1's whole session, dbt compile included, finishes in under 60 seconds; the job log shows the time.
 - Expected: E1 to E3 pass. ADR 0029 records the time per example and projects the full temporal suite (invariants 1 to 5 and 8, DESIGN 12.3) before it fixes the example counts for the PR and nightly profiles (R-17). Fallback: compile once per session, fewer examples on PRs, the full count nightly.
 
+**S6, S3 stand-in tournament (M0.18).** Code `spikes/YYYYMMDD-s6-s3-stand-in/`. Decides the local S3 stand-in; result ADR 0034, accepted by the owner (OT8) before M0.12 builds the compose stack (O37, lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)).
+- Question: which S3-compatible store, run locally, serves everything the plan needs from one: Lakekeeper with vended credentials, PyIceberg appends and branch operations, DuckDB reads, and the landing store's conditional writes, versioning and Object Lock (M1.4, M1.9)? And how does using real S3 only, with no local stand-in, compare?
+- Candidates: those the pre-M0.12 record rates able to meet M1.4 (SeaweedFS and RustFS at least). The charter names each candidate it drops and why (for example no versioning or Object Lock, test-only, archived).
+- E1. A spike-local compose file (candidate, Postgres, Lakekeeper; images pinned by digest) comes up healthy, and `uv run spikes/YYYYMMDD-s6-s3-stand-in/run.py --store <candidate>` creates a Lakekeeper warehouse on the candidate with vended credentials, creates an Iceberg table with PyIceberg, appends, and reads the same rows back with DuckDB through Lakekeeper.
+- E2. The same script creates branch `audit`, appends to it, leaves `main` unchanged, and fast-forwards `main` to it (the operations S2 needs).
+- E3. Directly against the store: a conditional put with `If-None-Match: *` fails on an existing key; with bucket versioning on, an overwrite keeps the earlier version readable by version id; an Object Lock retention blocks deletion of a locked version.
+- E4. For the candidate and Lakekeeper images: digest, non-root user (`docker inspect`), health endpoint, arm64 image available, and peak memory during the run, recorded.
+- E5. The real-S3-only option, assessed on paper with sources and no AWS resources: cost, offline development, continuous integration on fork pull requests (which get no secrets) and credentials.
+- Expected: `run.py` prints a pass or fail table per candidate for E1 to E4 and exits 0 if at least one candidate passes all four; the E5 assessment is in the results record. ADR 0034 recommends one option from both. Fallback: if no candidate passes, ADR 0034 sets real S3 only against relaxing a named requirement, and the owner decides (OT8).
+
 ## Risks
 
 | Risk | Impact | Mitigation |
@@ -418,7 +442,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 | Required checks added before their jobs exist | No PR can merge | Runbook 001: add each check after its first green run |
 | CodeQL default setup enabled alongside `codeql.yml` | Advanced workflow results rejected | Runbook 001: default setup off |
 | Dependency review does not accept push events | AC9 cannot pass as written | M0.3.1 stops and reports (ruling 2); owner decides AC9 (OT9) |
-| MinIO no longer publishes maintained community images | No pinnable, patched image for M0.12 or M1's tests | pre-M0.12 research in wave 1; replacement chosen by ADR (ruling 9, OT8) |
+| MinIO no longer publishes maintained community images | No pinnable, patched image for M0.12 or M1's tests | pre-M0.12 research in wave 1 confirmed it; S6 tournament in wave 2; ADR 0034 accepted (OT8) before M0.12 |
 | Non-root Postgres and S3 stand-in need volume permissions | `image-check` or startup fails | Set `user:` and volume ownership in compose; the integration test checks non-root |
 | Spike prerequisites (Docker on the agent's machine, network for images and packages) missing | S1 to S4 and M0.12 cannot run | Lead confirms before wave 4; spikes run where Docker is available |
 | S1 or S2 fails | ADR 0004 or 0008 amended | Fallbacks in PLAN risks, recorded in the result ADRs; an S1 fallback sends S2 to S4 charters back for review |
@@ -434,7 +458,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 - ADR 0028, YAML library (M0.0). Before M0.2a, which adds the library.
 - ADR 0029 (S5), 0030 (S1), 0031 (S2), 0032 (S3), 0033 (S4): result ADRs, Proposed until OT4.
 - Status changes on acceptance: 0003 (with 0033), 0004 (with 0030 and 0031), 0008 (with 0031), 0016 (with 0029 and 0032): Accepted, or Amended by the result ADR when a fallback is adopted.
-- Conditional: an ADR (0034 or later) for an S3 stand-in if MinIO has no maintained image (pre-M0.12, ruling 9).
+- ADR 0034 (S6 result): the local S3 stand-in, accepted by the owner (OT8) before M0.12.
 - No other dependency needs an ADR: pydantic (0006), structlog, OpenTelemetry and OpenLineage (0009, 0024), pytest, pytest-cov, ruff, mypy and pre-commit (0002); the CLI uses `argparse`, the recorder `urllib`, and `commit-msg-lint` the `re` module, all stdlib.
 
 **"Ask before" items (CLAUDE.md) and owner-only acts in M0**
@@ -463,7 +487,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 | A Contributor Covenant contact can be met without an email address | O20 | M0.3c, OT7 |
 | Local merges honour `merge=union` for LOG files; GitHub's merge ignores merge drivers | Shared-file rule | M0.1 |
 | PyYAML YAML 1.1 coercions (`NO`, dates) and ruamel.yaml's behaviour | ADR 0028 | M0.0 |
-| MinIO community image distribution and maintenance; Lakekeeper image runs non-root and exposes a health endpoint | M0.12 | pre-M0.12 |
+| MinIO community image distribution and maintenance; Lakekeeper image runs non-root and exposes a health endpoint | M0.12 | pre-M0.12 (MinIO); S6 (Lakekeeper and the candidates' images) |
 | DuckDB's iceberg extension reads through Lakekeeper by snapshot id and timestamp; branch reads; `decimal(38,12)` round-trip | ADR 0004 | S1, S2 |
 | Lakekeeper ref operations through its REST API | ADR 0004, 0008 | S2 |
 | What "dbt v2 catalogs" requires (engine, licence, install path) | ADR 0016 | S3 |
@@ -493,4 +517,11 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 
 ## Proposed changes to PLAN.md
 
-The 23 changes this plan first proposed are resolved: 21 applied by owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2. The three this revision added (M0.5 and M0.6 `[P]`, the S3 fallback wording, `confirmed_on` and `evidence` as documentation fields) were ruled by the lead and applied. Record: [003-revisions.md](003-revisions.md). Nothing is pending.
+The 23 changes this plan first proposed are resolved: 21 applied by owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2. The three this revision added (M0.5 and M0.6 `[P]`, the S3 fallback wording, `confirmed_on` and `evidence` as documentation fields) were ruled by the lead and applied. Record: [003-revisions.md](003-revisions.md).
+
+Pending, for the wave 2 pull request (O37, lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)):
+
+- New task **M0.18 [P] Spike S6, S3 stand-in tournament.** Needs: nothing; its own throwaway stack. Timebox 2 days. Exit as in "Spikes" above. Result ADR 0034, which the owner accepts before M0.12.
+- **M0.12** needs M0.2 and ADR 0034 Accepted; "MinIO" in M0.12 and in M0.13 (S1) becomes "the S3 stand-in of ADR 0034".
+- The spikes paragraph covers M0.13 to M0.18, and the spikes diagram adds S6 deciding ADR 0034 ahead of M0.12.
+- Other "MinIO" wording (PLAN M1.9, M4.9; DESIGN sections 8 and 13) changes when ADR 0034 is accepted.

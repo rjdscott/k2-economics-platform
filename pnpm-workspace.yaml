@@ -1,0 +1,4 @@
+packages: []
+# 14 days in minutes, the same age Renovate waits for (DESIGN 12.5).
+minimumReleaseAge: 20160
+strictDepBuilds: true

@@ -14,6 +14,7 @@ Not for: experiments that need running code (use `/spike`), or checking our own 
 - Never answer from memory. A claim without a primary source is `unconfirmed`.
 - Every claim has a status (`confirmed`, `wrong`, `partly`, `unconfirmed`), a source URL and an access date.
 - Outbound requests carry no personal or project-identifying details: generic client names, no repo names, no owner details.
+- Documentation pages are read with the fetch tool's own client identity or a plain generic client name, never one that imitates a browser, and with no project or personal details. Research never calls publisher data, API or structure endpoints: only `k2e land` calls them, with its identified User-Agent, after the terms are confirmed.
 
 ## Naming
 

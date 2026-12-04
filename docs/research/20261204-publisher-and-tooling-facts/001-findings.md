@@ -50,7 +50,7 @@ Research done 4 Dec 2026. Read-only. I checked official docs and pages, plus liv
 
 6. Committing recorded payloads to a public repo: **ABS and APRA permitted; RBA conditional**.
    - CC BY 4.0 permits copying and redistribution with attribution, so ABS and APRA payloads can be committed. Keep an attribution and licence notice with the fixtures.
-   - RBA data falls under the Financial Data terms, which allow reproduction only with attribution and no implied endorsement. Redistribution looks permitted, but it is not plain CC BY. Add disclaimers, or email rbainfo@rba.gov.au to be safe.
+   - RBA data falls under the Financial Data terms, which allow reproduction only with attribution and no implied endorsement. Redistribution looks permitted, but it is not plain CC BY. Add disclaimers, or write to the RBA through the contact address given on its site to be safe.
    - RBA pages that carry ABS data are subject to ABS conditions.
    - This is a reading of the terms, not legal advice.
    - Sources: https://www.rba.gov.au/copyright/, https://www.abs.gov.au/ccby, https://www.apra.gov.au/copyright
