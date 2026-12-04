@@ -525,3 +525,13 @@ For the wave 2 pull request (O37, lead ruling 2 of [005-owner-decisions-wave-1-r
 - **M0.12** needs M0.2 and ADR 0034 Accepted; "MinIO" in M0.12 and in M0.13 (S1) becomes "the S3 stand-in of ADR 0034".
 - The spikes paragraph covers M0.13 to M0.18, and the spikes diagram adds S6 deciding ADR 0034 ahead of M0.12.
 - Other "MinIO" wording (PLAN M1.9, M4.9; DESIGN sections 8 and 13) changes when ADR 0034 is accepted.
+
+## Note, 2026-12-04: where the code now differs from the task text
+
+The code differs from the task details above in these places, most of them changed by the fixes for the wave 2 review ([002-fixes.md](../../reviews/20261204-m0-wave-2/002-fixes.md)). The task text stays as written; the code and DESIGN are current.
+
+- M0.2a. `make bootstrap` installs both hook types through `default_install_hook_types` in `.pre-commit-config.yaml` (R-001). `make ci` hands `PR_TITLE` to the linter as an environment variable, never pasted into the shell line (R-002). The hook tests skip on a cold hook cache, and a seeded failure counts only when the output names the seeded rule (R-011). `commit-msg-lint` has its own seeded tests rather than a case of `test_hook_fails_on_seeded_violation`. mypy also skips `docs/research/`, whose calculation scripts are kept as the record that cites them; the config comment says so (R-011). A message file or commit range also accepts git's `Revert "..."` and `fixup!` subjects; a pull request title does not (R-012).
+- M0.3b. CODEOWNERS names four more paths, `/.claude/`, `/Makefile`, `/.pre-commit-config.yaml` and `/ops/scripts/`, checked by `test_codeowners_names_the_enforcement_files`; the expected owner is pinned in the test (R-014). The deny rules number 81, and `aws *` denies every AWS command (007 W2-3).
+- M0.4a. Blank text is refused, and formats and bounds are tightened (R-004, R-015); [008-contract-model-readings-update.md](008-contract-model-readings-update.md) lists the readings that changed.
+- M0.7. `packages/k2e-lineage` uses neither the OpenLineage client nor its file transport: `emit` appends each event's own JSON line (R-005). `assert_emits_signals` exempts metrics by instrumentation meter scope and fails on any other step metric not named `k2e_*` (R-027).
+- M0.8a. The recorder refuses URLs with credentials, follows only same-host `https` redirects, records only status 200, trims by copying whole records, and creates both files exclusively inside the golden root (R-006 to R-008, R-016). DESIGN 12.5 now states its behaviour and sidecar fields. It reads 1 MB as 1,000,000 bytes, for the owner to confirm. The `rba_table` row-range trim is due in M0.8b (R-016).
