@@ -10,3 +10,6 @@ rules:
   # prettier writes one space before an inline comment.
   comments:
     min-spaces-from-content: 1
+# Throwaway spike code is kept as written.
+ignore: |
+  spikes/

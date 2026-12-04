@@ -1,3 +1,5 @@
 *.md
 uv.lock
 pnpm-lock.yaml
+# Throwaway spike code and its recorded results are kept as written.
+spikes/
