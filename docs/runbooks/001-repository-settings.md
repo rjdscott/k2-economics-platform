@@ -1,11 +1,11 @@
 # Runbook 001: Repository settings checklist
 
-- Date: 2026-12-04 (written)
+- Date: 2026-12-04 (written; updated the same day after peer review findings R-007 and R-012)
 - Practice: runbook
 - Status: Draft
 - Last exercised: never
-- Author: lead session; agents used: Sonnet, drafting
-- Links: ADR 0021, ADR 0022, ADR 0027; DESIGN.md sections 12.4 and 12.7; PLAN M0.3c and M0.3d; owner decisions O13, O19, O29, O30, O32
+- Author: lead session; agents used: Sonnet, drafting; Opus, review fixes
+- Links: ADR 0021, ADR 0022, ADR 0027; DESIGN.md sections 12.4 and 12.7; PLAN M0.3c and M0.3d; owner decisions O13, O19, O29, O30, O32; [wave 1 review](../reviews/20261204-m0-wave-1/001-review.md)
 
 ## Trigger
 
@@ -19,19 +19,24 @@ The owner completes the repository settings for the public repository (PLAN M0.3
 
 ```mermaid
 flowchart TB
-  DONE["Part A: applied by the lead (O32)<br/>verify only"] --> PUB["B1 visibility public"]
-  PUB --> SEC["B2 to B7 settings"]
-  SEC --> RS["B8 ruleset: linear history"]
-  RS --> APP["B9 Renovate"]
-  APP --> CHK["B10 required checks<br/>each after its first green run"]
+  DONE["Part A: already applied, verify only<br/>A1 merge settings, A2 ruleset, A3 public"] --> PVR["B1 private vulnerability reporting<br/>before the wave 1 pull request merges"]
+  PVR --> MERGE["Wave 1 pull request merged"]
+  PVR --> SEC["B2 to B6 settings"]
+  SEC --> RS["B7 ruleset: linear history"]
+  RS --> APP["B8 Renovate"]
+  APP --> CHK["B9 required checks<br/>each after its first green run"]
+  MERGE --> LIC["B10 licence detected"]
   CHK --> RC["make repo-check"]
+  LIC --> RC
 ```
 
 ## Steps
 
 Every Verify command is read-only.
 
-### Part A: already applied (owner instruction O32), verify only
+### Part A: already applied, verify only
+
+A1 and A2 were applied by the lead on the owner's instruction (O32); A3 holds since the repository was created (ADR 0027).
 
 A1. Squash merge is the only merge method, and head branches are deleted on merge. Settings, General, Pull Requests.
 
@@ -47,23 +52,31 @@ A2. Ruleset `main-minimal` on the default branch: require a pull request with 0 
 gh api repos/{owner}/{repo}/rulesets --method GET --jq '.[] | {name, enforcement, target}'
 ```
 
-Expected: one entry, name `main-minimal`, enforcement `active`, target `branch`. Then read the rules:
+Expected: one entry, name `main-minimal`, enforcement `active`, target `branch`. Then read the rules and the allowed merge methods:
 
 ```bash
-gh api repos/{owner}/{repo}/rulesets/$(gh api repos/{owner}/{repo}/rulesets --method GET --jq '.[] | select(.name=="main-minimal") | .id') --method GET --jq '[.rules[].type]'
+gh api repos/{owner}/{repo}/rulesets/$(gh api repos/{owner}/{repo}/rulesets --method GET --jq '.[] | select(.name=="main-minimal") | .id') --method GET --jq '{types: [.rules[].type], methods: (.rules[] | select(.type=="pull_request") | .parameters.allowed_merge_methods)}'
 ```
 
-Expected: the list contains `pull_request`, `non_fast_forward` and `deletion`.
+Expected: `types` contains `pull_request`, `non_fast_forward` and `deletion`, and `methods` is `["squash"]`, which is what "squash only" means.
 
-### Part B: for the owner
-
-B1. Make the repository public. Settings, General, Danger Zone, Change visibility, Make public. Do this only after the community files (LICENSE, README, SECURITY.md) are merged.
+A3. The repository is public.
 
 ```bash
 gh api repos/{owner}/{repo} --method GET --jq .visibility
 ```
 
 Expected: `public`
+
+### Part B: for the owner
+
+B1. Private vulnerability reporting. **Do this before merging the wave 1 pull request**: `SECURITY.md`, the Code of Conduct and the issue forms' security link all send reporters to it, and it is off until this step is done. Settings, Advanced Security (Code security), Private vulnerability reporting, Enable.
+
+```bash
+gh api repos/{owner}/{repo}/private-vulnerability-reporting --method GET --jq .enabled
+```
+
+Expected: `true`
 
 B2. Squash commit message defaults to the pull request title (O30). Settings, General, Pull Requests, Allow squash merging, Default commit message: "Pull request title". The PR title is a Conventional Commit, so it becomes the commit on `main`.
 
@@ -73,15 +86,7 @@ gh api repos/{owner}/{repo} --method GET --jq '.squash_merge_commit_title'
 
 Expected: `PR_TITLE`
 
-B3. Private vulnerability reporting. Settings, Advanced Security (Code security), Private vulnerability reporting, Enable.
-
-```bash
-gh api repos/{owner}/{repo}/private-vulnerability-reporting --method GET --jq .enabled
-```
-
-Expected: `true`
-
-B4. Secret scanning with push protection. Settings, Advanced Security, Secret Protection: enable Secret scanning and Push protection.
+B3. Secret scanning with push protection. Settings, Advanced Security, Secret Protection: enable Secret scanning and Push protection.
 
 ```bash
 gh api repos/{owner}/{repo} --method GET --jq '.security_and_analysis | {scan: .secret_scanning.status, push: .secret_scanning_push_protection.status}'
@@ -89,7 +94,7 @@ gh api repos/{owner}/{repo} --method GET --jq '.security_and_analysis | {scan: .
 
 Expected: `{"push":"enabled","scan":"enabled"}`
 
-B5. CodeQL through the advanced setup, default setup off. Settings, Advanced Security, Code scanning: if "CodeQL analysis" shows default setup, choose Disable CodeQL. The `codeql.yml` workflow (M0.3.1) provides the scan.
+B4. CodeQL through the advanced setup, default setup off. Settings, Advanced Security, Code scanning: if "CodeQL analysis" shows default setup, choose Disable CodeQL. The `codeql.yml` workflow (M0.3.1) provides the scan.
 
 ```bash
 gh api repos/{owner}/{repo}/code-scanning/default-setup --method GET --jq .state
@@ -97,15 +102,13 @@ gh api repos/{owner}/{repo}/code-scanning/default-setup --method GET --jq .state
 
 Expected: `not-configured`
 
-B6. Dependency graph and dependency review. Settings, Advanced Security, Dependency graph: Enable (on by default for a public repository). The `dependency-review.yml` workflow (M0.3.1) runs the review.
+B5. Dependency graph and dependency review. Settings, Advanced Security, Dependency graph: Enable (on by default for a public repository). The `dependency-review.yml` workflow (M0.3.1) runs the review.
 
-```bash
-gh api repos/{owner}/{repo}/dependency-graph/sbom --method GET --jq .sbom.name
-```
+Manual check: no read-only REST endpoint reports whether the dependency graph is on. GitHub's REST documentation (read 2026-12-04) says the synchronous SBOM export, `GET repos/{owner}/{repo}/dependency-graph/sbom`, stops working after 13 November 2026, and it returns HTTP 404 here; the SBOM report endpoint returned HTTP 404 and the dependency review comparison HTTP 403 on 2026-12-04, causes not established. So check by eye: Settings, Advanced Security, Dependency graph.
 
-Expected: a name for the repository, which proves the graph is on.
+Expected: the setting shows the dependency graph as enabled. After M0.3.1, the dependency review check reporting on a pull request also proves it. So `make repo-check` (M0.3d) cannot check this item and must list it as manual.
 
-B7. Actions limited to pinned actions. Settings, Actions, General, Actions permissions: "Allow OWNER, and select non-OWNER, actions and reusable workflows", and tick "Require actions to be pinned to a full-length commit SHA".
+B6. Actions limited to GitHub's own and listed actions, pinned by SHA. Settings, Actions, General, Actions permissions: choose "Allow OWNER, and select non-OWNER, actions and reusable workflows"; tick "Allow actions created by GitHub"; leave "Allow actions by Marketplace verified creators" off; in the box for specified actions and reusable workflows enter `astral-sh/setup-uv@*` (used by `spikes.yml`) and `ossf/scorecard-action@*` (the Scorecard workflow, M0.3.1). Then tick "Require actions to be pinned to a full-length commit SHA". A task that adds another non-GitHub action adds its pattern to this step in the same pull request, and the owner adds it here before merging.
 
 ```bash
 gh api repos/{owner}/{repo}/actions/permissions --method GET --jq '{allowed_actions, sha_pinning_required}'
@@ -113,7 +116,13 @@ gh api repos/{owner}/{repo}/actions/permissions --method GET --jq '{allowed_acti
 
 Expected: `{"allowed_actions":"selected","sha_pinning_required":true}`
 
-B8. Complete the ruleset `main-minimal`. Settings, Rules, Rulesets, main-minimal, Edit:
+```bash
+gh api repos/{owner}/{repo}/actions/permissions/selected-actions --method GET --jq '{github_owned_allowed, verified_allowed, patterns_allowed}'
+```
+
+Expected: `github_owned_allowed` true, `verified_allowed` false, and `patterns_allowed` holds exactly `astral-sh/setup-uv@*` and `ossf/scorecard-action@*`. Before the policy is set to selected, this call returns HTTP 409, "All actions and workflows are allowed on this repository".
+
+B7. Complete the ruleset `main-minimal`. Settings, Rules, Rulesets, main-minimal, Edit:
 
 - Turn on "Require linear history".
 - Keep "Block force pushes" and "Restrict deletions" on.
@@ -126,7 +135,7 @@ gh api repos/{owner}/{repo}/rulesets/$(gh api repos/{owner}/{repo}/rulesets --me
 
 Expected: `types` includes `required_linear_history`, `non_fast_forward`, `deletion` and `pull_request`; `pr` is `{"approvals":0,"code_owner":false,"last_push":false,"methods":["squash"]}`.
 
-B9. Install the Renovate GitHub App. Open `https://github.com/apps/renovate`, Install, choose this repository only. Merge the onboarding pull request it opens.
+B8. Install the Renovate GitHub App. Open `https://github.com/apps/renovate`, Install, choose this repository only. Merge the onboarding pull request it opens.
 
 ```bash
 gh api user/installations --method GET --jq '.installations[] | select(.app_slug=="renovate") | .repository_selection'
@@ -134,7 +143,7 @@ gh api user/installations --method GET --jq '.installations[] | select(.app_slug
 
 Expected: `selected`. If the call is refused for lack of a token scope, check instead that an onboarding pull request exists: `gh pr list --state all --search "Configure Renovate"`.
 
-B10. Required status checks, added one at a time. Add a check to the ruleset only after its job has finished green once on a pull request, so no pull request waits on a check that never reports. The checks are `clean-checkout`, `dependency-scan`, `contracts`, CodeQL and dependency review. To add one: Settings, Rules, Rulesets, main-minimal, Edit, "Require status checks to pass", Add checks, pick the check by its name.
+B9. Required status checks, added one at a time. Add a check to the ruleset only after its job has finished green once on a pull request, so no pull request waits on a check that never reports. The checks are `clean-checkout`, `dependency-scan`, `contracts`, CodeQL and dependency review. To add one: Settings, Rules, Rulesets, main-minimal, Edit, "Require status checks to pass", Add checks, pick the check by its name.
 
 List the names that have reported on `main`:
 
@@ -150,7 +159,7 @@ gh api repos/{owner}/{repo}/rulesets/$(gh api repos/{owner}/{repo}/rulesets --me
 
 Expected: exactly the checks whose jobs have gone green at least once.
 
-B11. Licence detection. After the LICENSE merge, GitHub should detect Apache-2.0.
+B10. Licence detection. After the LICENSE merge, GitHub should detect Apache-2.0.
 
 ```bash
 gh api repos/{owner}/{repo}/license --method GET --jq .license.spdx_id
@@ -170,7 +179,7 @@ Expected: exit code 0, with the two approval rules reported as the O19 interim s
 
 ## Rollback or forward-fix
 
-Every setting can be reverted in the same Settings page. If a required check blocks every pull request because its job never reports, remove it from the ruleset (B10), fix the job, and add it again after a green run. Do not delete the ruleset: that would leave `main` unprotected. History on `main` is never rewritten (O27).
+Every setting can be reverted in the same Settings page. If a required check blocks every pull request because its job never reports, remove it from the ruleset (B9), fix the job, and add it again after a green run. Do not delete the ruleset: that would leave `main` unprotected. History on `main` is never rewritten (O27).
 
 ## Escalation
 

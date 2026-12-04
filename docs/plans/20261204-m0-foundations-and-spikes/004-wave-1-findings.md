@@ -13,7 +13,7 @@ This file is the single place that joins up what wave 1 found. Each finding live
 | Task | Record | Result in one line |
 |---|---|---|
 | M0.1 | code: root workspace, `packages/k2e-contracts`, `packages/k2e-cli` | `uv run k2e --version` works; test written first |
-| M0.3c | `docs/runbooks/001-repository-settings.md`, community files | Owner checklist B1 to B11; LICENSE hash-checked |
+| M0.3c | `docs/runbooks/001-repository-settings.md`, community files | Owner checklist: A1 to A3 verify only, B1 to B10 for the owner (B1, private vulnerability reporting, before the wave 1 pull request merges); LICENSE hash-checked |
 | M0.10 | `docs/research/20261204-archive-availability/001-findings.md` | ABS keeps dated past releases; RBA and APRA do not keep per-release vintages |
 | M0.10b | `docs/research/20261204-third-sdmx-publisher/001-findings.md` | Eurostat recommended, ECB runner-up; OECD terms unreadable |
 | M0.11 | `docs/research/20261204-sizing/001-findings.md` and `size.py` | Data is small; landing can be very large under the current capture design |
