@@ -1,0 +1,24 @@
+apiVersion: k2e/v1
+kind: Source
+id: abs
+version: 1.0.0
+title: Australian Bureau of Statistics
+archetype: sdmx
+base_url: https://data.api.abs.gov.au/rest/
+licence:
+  id: CC-BY-4.0
+  url: https://www.abs.gov.au/website-privacy-copyright-and-disclaimer
+  confirmed: true
+  confirmed_on: 2026-12-04
+  evidence: ABS copyright page states CC BY 4.0 for website material
+  redistribution: permitted         # permitted | not_permitted; real fixture bytes need permitted (section 12.5)
+access_terms:                       # automated access, separate from the redistribution licence (section 15)
+  automated_access: permitted       # permitted | permission_required | forbidden
+  max_requests_per_hour: null       # the publisher's stated limit, read from its page by a person; null if none stated
+  evidence: ABS Data API user guide; no API key since 29 November 2024 (illustrative, recorded in M0.9)
+  confirmed_on: 2026-12-04
+attribution: "Source: Australian Bureau of Statistics"
+politeness:
+  max_requests_per_minute: 20
+  timeout: PT30S
+  max_retries: 4

@@ -1,0 +1,59 @@
+apiVersion: k2e/v1
+kind: Dataset
+id: abs.cpi
+version: 1.0.0
+title: Consumer Price Index, Australia, monthly
+description: >-
+  ABS dataflow CPI 2.0.0. Complete monthly CPI from the October 2025 reference
+  month; base period September 2025 = 100.
+owner: rob
+source: abs                         # licence and attribution come from the Source
+third_party_content: false
+archetype: sdmx
+tags: [prices, inflation]
+
+ingest:
+  flow_ref: ABS,CPI,2.0.0           # agency, dataflow, version; a new version is a contract change
+  completeness: full                # each fetch returns the whole scope
+  scope:
+    key: all                        # SDMX key filter
+    periods: {from: null, to: null} # everything the publisher serves
+  incremental: null                 # full fetches only (section 7.6)
+  schedule:
+    calendar: abs                   # the source's Calendar contract, referenced by source id
+    fallback_poll: "0 */6 * * *"
+
+structure:                          # dimension order is the series key order
+  dimensions:
+    - {id: MEASURE, role: measure_type, maps_to: k2e:MEASURE_TYPE}
+    - {id: INDEX,   role: concept,      codelist: source}
+    - {id: TSEST,   role: adjustment,   maps_to: k2e:ADJUSTMENT}
+    - {id: REGION,  role: geography,    maps_to: k2e:REGION}
+    - {id: FREQ,    role: frequency,    maps_to: k2e:FREQ}
+  attributes:
+    - {id: UNIT_MEASURE, role: unit,            maps_to: k2e:UNIT}
+    - {id: UNIT_MULT,    role: unit_multiplier}
+    - {id: OBS_STATUS,   role: status,          maps_to: k2e:OBS_STATUS}
+    - {id: BASE_PERIOD,  role: base_period}
+  period_anchor: start              # SDMX period labels name the start of the period
+  value: {precision: 18, scale: 6}  # validation bound only; storage is decimal(38,12)
+
+series_aliases:                     # alias: key codes in dimension order
+  headline_yoy: "3.10001.10.50.M"
+  trimmed_mean_yoy: "3.999903.20.50.M"
+
+quality:                            # standard checks are always generated (section 8.1)
+  blocking:
+    - codes_in_codelist: [TSEST, REGION, FREQ, OBS_STATUS]
+  warning:
+    - row_count_change: {max_pct: 20}
+    - revision_magnitude: {max_abs: {percent: 0.5, index: 1.0}}  # absolute units per conformed unit
+    - series_discontinued: {}       # evaluated on full payloads only
+
+sla:
+  freshness_after_release: PT60M
+  expected_cadence: P1M
+
+serving:
+  public: true                      # allowed: Source licence confirmed, third_party_content false
+  featured_series: [headline_yoy, trimmed_mean_yoy]
