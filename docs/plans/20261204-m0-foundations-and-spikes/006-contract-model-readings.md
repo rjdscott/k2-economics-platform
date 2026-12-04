@@ -97,3 +97,13 @@ DESIGN 6.2 gives identifier shapes, not character sets. All rows are field types
 | N3 | Ingest fields for `rba_table` and `apra_xlsx` (table id or URL, sheet and range mapping) are not documented, so contracts on those archetypes cannot say what to fetch | DESIGN 5.3 and the models, before M1.6 | Nothing to model yet; M1.6 capture contracts need them | Yes, before M1.6 |
 | N4 | A calendar entry's local time must exist and be unambiguous in its zone: no time skipped or repeated by a daylight-saving change, so it converts to one UTC instant (the fetch log records UTC, 7.3) | `k2e contracts lint`, M0.5 | Needs the zone database (IO) | Yes, in 5.5 |
 | N5 | Not checked anywhere yet: a dataset's archetype equals its source's (C5); the `frequency` dimension has `maps_to`; `unit` and `status` attributes have `maps_to` (6.3 stores conformed codes); the scope key has one part per dimension | Candidates for the models or lint | DESIGN does not state them | Yes, if adopted |
+
+## After independent review
+
+The [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md) (R-010) found four readings above that go beyond or against DESIGN and are enforced before anyone decided them:
+
+- C2 and C3 close the role lists, so a dimension or attribute whose role is not listed cannot be declared; OECD, BIS and RBA may need more roles.
+- C5 requires `archetype` on every dataset, while DESIGN 5.1 calls the Source's archetype a default.
+- R16 extends DESIGN 8.1's "dimension" to attributes.
+
+These four are put to the owner in [007-wave-2-findings.md](007-wave-2-findings.md) (W2-4), with the alternative of relaxing the models to DESIGN's wording until decided (C5: optional, defaulting to the Source's archetype). O1, a field table per kind in DESIGN 5, is queued for the DESIGN update this record feeds. The review's R-015 lists formats and bounds the models accept that are looser than DESIGN or the storage types; whichever are left to M0.5 lint rather than the models are to be named here when R-015 is fixed.

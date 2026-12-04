@@ -4,7 +4,7 @@
 - Practice: spike
 - Status: Pass
 - Author: lead session; agents used: Opus (spike agent: harness, runs, results, ADR 0034 draft)
-- Links: charter [001-charter.md](001-charter.md); research [20261204-s6-s3-stand-in-candidates](../../research/20261204-s6-s3-stand-in-candidates/001-findings.md); result [ADR 0034](../../adr/0034-local-object-store.md) (Proposed until OT8); owner decision O37; code in `spikes/20261204-s6-s3-stand-in-tournament/`
+- Links: charter [001-charter.md](001-charter.md); research [20261204-s6-s3-stand-in-candidates](../../research/20261204-s6-s3-stand-in-candidates/001-findings.md); result [ADR 0034](../../adr/0034-local-object-store.md) (Proposed until OT8); owner decision O37; code in `spikes/20261204-s6-s3-stand-in-tournament/`; independent re-run of RustFS and Silo in the [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md)
 
 ## Answer
 
@@ -90,7 +90,8 @@ Notes on the scores:
 
 - **Credential mode.** SeaweedFS, RustFS and Silo issued vended credentials through STS using only their root keys, with no IAM file, user, role or policy. Lakekeeper's validation passed, including `vended-credentials-scope-enforced` (research K-004). The harness's own scope check was also refused 3 of 3 times. RustFS did better than the research feared: R-009 said its credentials inherit the caller's policies. SeaweedFS needed none of the role setup its wiki describes (S-013). Versity has no `AssumeRole` (V-006), so Lakekeeper refuses a vended warehouse. Remote signing worked for PyIceberg on all four stores, but it cannot serve DuckDB, and Lakekeeper calls it safe only on AWS and Garage (K-003). So it earns no points.
 - **Setup and upkeep.** SeaweedFS and Silo need a compose `user:`, but no volume ownership work. SeaweedFS's `/data` belongs to uid 1000 in the image. Silo's `-distroless` variant has a world-writable `/data` and its own healthcheck. Its standard variant has a root-owned `/data` and would need an init step. RustFS runs as uid 10001 by default. Versity needs a root init container to create and hand over its directories.
-- **Speed.** No `run.py` wall time was more than twice the fastest (4.9 s), so no point was taken off.
+- **Speed.** No recorded `run.py` wall time was more than twice the fastest (4.9 s), so no point was taken off. The independent review's same-host re-run of RustFS took 9.9 s, just over twice Versity's 4.9 s, which would take one point (99 to 98); that point is within run-to-run noise and does not change the ranking or the recommendation.
+- **Cold start.** The T14 median varies by up to a factor of two between runs on the same host: the review's re-run gave RustFS 0.61 s (recorded 1.33 s) and Silo 0.98 s (recorded 1.28 s). Every value is far inside the 3-second band for full marks, so no score changes; RustFS cold-starts in about 1 s.
 - **Memory.** Docker stats was streamed about twice a second, giving 7 to 13 store samples per run. Docker stats leaves out inactive page cache, so a short spike between samples could be missed. SeaweedFS's 599 MiB is `weed mini` running master, volume, filer, S3 and admin in one process. It is under the 1 GiB gate but takes most of a quarter of the 4 GB budget.
 
 ## Decision rule applied
@@ -109,7 +110,7 @@ Assessed on paper. No AWS call was made.
 | Use case | Real S3 only | Local store (RustFS) |
 |---|---|---|
 | Unit and property tests | Unaffected: the pure core and in-memory DuckDB need no store | Unaffected |
-| testcontainers integration tests (laptop, agent) | Every test session calls AWS. It needs credentials, a network, a prefix or bucket per run, and clean-up code. Locked test objects need a governance bypass to delete (A-011). This breaks DESIGN 12.3 and CLAUDE.md rule 7 ("Tests never hit the network"). Agents would need AWS credentials, which the CLAUDE.md "Ask before" item and the M0.3b deny rules forbid | One container per session, offline after the first pull, about 1.3 s to start |
+| testcontainers integration tests (laptop, agent) | Every test session calls AWS. It needs credentials, a network, a prefix or bucket per run, and clean-up code. Locked test objects need a governance bypass to delete (A-011). This breaks DESIGN 12.3 and CLAUDE.md rule 7 ("Tests never hit the network"). Agents would need AWS credentials, which the CLAUDE.md "Ask before" item and the M0.3b deny rules forbid | One container per session, offline after the first pull, about 1 s to start |
 | `make up`, `make e2e` on a laptop | Each contributor to a public repository (ADR 0027) needs an AWS account and bucket, or shared credentials. No offline work | Works offline |
 | CI, pull requests from this repository's branches | Possible with an OIDC role trusting the `pull_request` subject (GH-004). DESIGN 14 trusts `main` only, so this needs an amendment. Cost per run; parallel pull requests isolated by prefix | Runs in the job |
 | CI, pull requests from forks | Impossible: no secrets and no OIDC token (GH-001, GH-002), and `pull_request_target` with pull request code is unsafe (GH-003). Integration and end-to-end checks would not run for outside contributors | Runs in the job |

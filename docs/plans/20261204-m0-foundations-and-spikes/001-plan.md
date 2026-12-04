@@ -519,7 +519,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 
 The 23 changes this plan first proposed are resolved: 21 applied by owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2. The three this revision added (M0.5 and M0.6 `[P]`, the S3 fallback wording, `confirmed_on` and `evidence` as documentation fields) were ruled by the lead and applied. Record: [003-revisions.md](003-revisions.md).
 
-Pending, for the wave 2 pull request (O37, lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)):
+For the wave 2 pull request (O37, lead ruling 2 of [005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)). The first three were applied to PLAN.md after the wave 2 review (R-023), with ADR 0034's reserved number added to PLAN sections 2 and 4; the fourth waits for ADR 0034's acceptance:
 
 - New task **M0.18 [P] Spike S6, S3 stand-in tournament.** Needs: nothing; its own throwaway stack. Timebox 2 days. Exit as in "Spikes" above. Result ADR 0034, which the owner accepts before M0.12.
 - **M0.12** needs M0.2 and ADR 0034 Accepted; "MinIO" in M0.12 and in M0.13 (S1) becomes "the S3 stand-in of ADR 0034".
