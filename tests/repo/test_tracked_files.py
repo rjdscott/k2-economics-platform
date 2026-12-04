@@ -16,8 +16,13 @@ EMAIL = re.compile(rb"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b")
 # file's own source from matching.
 HOME_PATH = re.compile(rb"/home/[\w.-]+/|/Users/[\w.-]+/|[A-Za-z]:\\Users\\")
 # Service accounts baked into container images, not people: the distroless `nonroot`
-# user is where the Lakekeeper image keeps its binary.
-CONTAINER_HOMES = (b"/home/nonroot/",)
+# user is where the Lakekeeper image keeps its binary. The exception holds only where it is
+# recorded: spike results and the wave 2 findings that explain it (review R-024).
+CONTAINER_HOMES = (b"/home/" + b"nonroot/",)
+CONTAINER_HOME_PATHS = (
+    "spikes/",
+    "docs/plans/20261204-m0-foundations-and-spikes/007-wave-2-findings.md",
+)
 
 
 def tracked() -> list[str]:
@@ -48,5 +53,12 @@ def test_no_email_address_in_tracked_files() -> None:
 
 
 def test_no_home_directory_path_in_tracked_files() -> None:
-    found = [f for f in matches(HOME_PATH) if not any(repr(h) in f for h in CONTAINER_HOMES)]
+    found = [
+        hit
+        for hit in matches(HOME_PATH)
+        if not (
+            hit.startswith(CONTAINER_HOME_PATHS)
+            and any(hit.endswith(f": {h!r}") for h in CONTAINER_HOMES)
+        )
+    ]
     assert not found, f"home-directory paths in tracked files: {found}"

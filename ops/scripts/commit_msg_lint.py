@@ -1,8 +1,11 @@
 """Conventional Commits lint, stdlib only (M0.2a, review R-04).
 
 Usage: commit_msg_lint.py FILE | --title TEXT | --range REV_RANGE
-Checks the first line only. A range skips merge commits. Side effects: runs `git log`
-for --range. Exit status 1 when any subject fails.
+Checks the first line only. A range skips merge commits. A message file or range also
+accepts git's own `Revert "<subject>"` and `fixup!`, `squash!` or `amend!` subjects when the
+wrapped subject passes; a squash merge drops them, so a --title, which reaches main, does
+not (review R-012). Side effects: runs `git log` for --range. Exit status 1 when any
+subject fails.
 """
 
 import argparse
@@ -14,8 +17,15 @@ TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
 PATTERN = re.compile(rf"^(?:{TYPES})(?:\([a-z0-9._/-]+\))?!?: \S.*$")
 
 
-def check(subject: str) -> bool:
-    ok = bool(PATTERN.match(subject)) and len(subject) <= 100
+def unwrap(subject: str) -> str:
+    subject = re.sub(r"^(?:(?:fixup|squash|amend)! )+", "", subject)
+    m = re.fullmatch(r'Revert "(.+)"', subject)
+    return m[1] if m else subject
+
+
+def check(subject: str, title: bool = False) -> bool:
+    inner = subject if title else unwrap(subject)
+    ok = bool(PATTERN.match(inner)) and len(inner) <= 100
     if not ok:
         print(f"not a Conventional Commit (type(scope)?: subject, max 100): {subject!r}")
     return ok
@@ -44,7 +54,8 @@ def main() -> int:
             subjects = f.read().splitlines()[:1]
     else:
         p.error("give FILE, --title or --range")
-    failed = [s for s in subjects if not check(s)]  # check every subject, report all
+    # Check every subject, report all.
+    failed = [s for s in subjects if not check(s, title=a.title is not None)]
     return 1 if failed else 0
 
 

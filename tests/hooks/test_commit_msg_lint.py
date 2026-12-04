@@ -1,8 +1,11 @@
 """The commit-message linter: ranges skip merge commits, PR titles are checked (review R-04)."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 from .conftest import ROOT, run
 
@@ -63,3 +66,50 @@ def test_pr_title_checked() -> None:
     assert lint("--title", "Add a thing").returncode != 0
     assert lint("--title", "feat:missing space").returncode != 0
     assert lint("--title", "wip(core): not a type").returncode != 0
+
+
+def test_git_generated_subjects_pass_locally_not_as_titles(tmp_path: Path) -> None:
+    # Review R-012: `git revert` and `git commit --fixup` write these; the squash merge drops
+    # them, so they pass locally, while the title, which reaches main, stays strict.
+    msg = tmp_path / "MSG"
+    for subject in [
+        'Revert "feat(core): add a thing"',
+        "fixup! fix(core): on topic",
+        "squash! docs: a note",
+        "amend! feat: a thing",
+    ]:
+        msg.write_text(subject + "\n")
+        assert lint(str(msg)).returncode == 0, subject
+        assert lint("--title", subject).returncode != 0, subject
+    for subject in ['Revert "not conventional"', "fixup! not conventional"]:
+        msg.write_text(subject + "\n")
+        assert lint(str(msg)).returncode != 0, subject
+
+
+# Titles written by fork authors (review R-002). None is a valid title, so make stops there.
+HOSTILE_TITLES = [
+    'x"; touch {canary}; "',  # closes the recipe's double quotes
+    "x`touch {canary}`",  # backtick substitution
+    "x$(touch {canary})",  # shell substitution
+    "x $(shell touch {canary})",  # make function, expanded when make exports a variable
+]
+
+
+@pytest.mark.parametrize("via", ["argument", "environment"])
+@pytest.mark.parametrize("template", HOSTILE_TITLES)
+def test_make_ci_pr_title_executes_nothing(tmp_path: Path, template: str, via: str) -> None:
+    canary = tmp_path / "pwned"
+    title = template.format(canary=canary)
+    # -o skips the lint and test prerequisites; UV_OFFLINE keeps `uv` off the network.
+    cmd = ["make", "--no-print-directory", "-C", str(ROOT), "-o", "lint", "-o", "test", "ci"]
+    drop = {"MAKEFLAGS", "MFLAGS", "MAKELEVEL", "PR_TITLE"}
+    env = {k: v for k, v in os.environ.items() if k not in drop} | {"UV_OFFLINE": "1"}
+    if via == "argument":
+        cmd.append(f"PR_TITLE={title}")
+    else:
+        env["PR_TITLE"] = title
+    r = subprocess.run(cmd, env=env, check=False, capture_output=True, text=True)
+    print(r.stdout, r.stderr)
+    assert not canary.exists()
+    # The linter saw the title verbatim and refused it.
+    assert r.returncode != 0 and repr(title) in r.stdout
