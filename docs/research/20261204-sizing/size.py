@@ -152,7 +152,7 @@ for k, (pub, ver, N, n, P) in D.items():
 for ver in ("v1", "v1.1", "all"):
     for ci, cn in enumerate(["low", "exp", "high"]):
         ks = [k for k in res if ver == "all" or res[k][0]["ver"] == ver]
-        s = lambda f: sum(res[k][ci][f] for k in ks)
+        s = lambda f, ci=ci, ks=ks: sum(res[k][ci][f] for k in ks)
         print(
             ver,
             cn,
@@ -176,9 +176,8 @@ for ver in ("v1", "v1.1", "all"):
             fn(s("L")),
         )
 print()
-for k in res:
-    r = res[k]
-    c3 = lambda f, g: " / ".join(g(r[c][f]) for c in range(3))
+for k, r in res.items():
+    c3 = lambda f, g, r=r: " / ".join(g(r[c][f]) for c in range(3))
     print(
         k,
         "|",

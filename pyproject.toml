@@ -37,8 +37,8 @@ include_namespace_packages = true
 
 [tool.ruff]
 line-length = 100
-# Records under docs/ and throwaway spike code are not product code.
-extend-exclude = ["docs", "spikes"]
+# Throwaway spike code is not product code (spikes/README.md).
+extend-exclude = ["spikes"]
 
 [tool.mypy]
 strict = true
