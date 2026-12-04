@@ -8,7 +8,7 @@ import urllib.request
 from datetime import UTC, datetime
 from http.client import HTTPMessage
 from pathlib import Path
-from typing import ClassVar, Self
+from typing import Any, ClassVar, Self
 
 import pytest
 from k2e_cli import fixtures
@@ -229,6 +229,23 @@ def test_file_created_during_the_fetch_is_kept_and_nothing_partial_is_left(
         rec(tmp_path, fetch=fetch)
     assert theirs.read_bytes() == b"theirs"
     assert [p.name for p in theirs.parent.iterdir()] == [which]
+
+
+def test_no_payload_is_left_when_writing_the_sidecar_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """R-006: any failure, such as a full disk, removes what this call created."""
+    real_open = Path.open
+
+    def full_disk(path: Path, *args: Any, **kwargs: Any) -> Any:  # Any: Path.open's own types
+        if path.name.endswith(".sidecar.json"):
+            raise OSError(28, "No space left on device")
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", full_disk)
+    with pytest.raises(OSError, match="No space"):
+        rec(tmp_path)
+    assert list((tmp_path / "abs").iterdir()) == []
 
 
 def test_read_cap_and_bad_status(tmp_path: Path) -> None:
