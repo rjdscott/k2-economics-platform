@@ -4,6 +4,8 @@
 # sizing model), not product code; they stay as written (review R-011).
 # `pre-commit install` (make bootstrap) installs both hook types; commit-msg-lint needs the second.
 default_install_hook_types: [pre-commit, commit-msg]
+# File hooks run at pre-commit only; without this they would also run on the message file.
+default_stages: [pre-commit]
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6
