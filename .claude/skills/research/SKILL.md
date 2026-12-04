@@ -20,6 +20,7 @@ Rules, convention and definition of done: `docs/research/README.md`. Record form
    - Primary sources only. A claim without one is `unconfirmed`. Never answer from memory.
    - Record status, source URL, access date (`date +%F`) and a short quote or observation for every claim.
    - Outbound requests carry no personal or project-identifying details: generic client names, no repo, owner or project names in queries or headers.
+   - Documentation pages are read with the fetch tool's own client identity or a plain generic client name, never one that imitates a browser, and with no project or personal details. Research never calls publisher data, API or structure endpoints: only `k2e land` calls them, with its identified User-Agent, after the terms are confirmed.
 4. Verify: re-open the source for every design-impacting claim and a sample of the rest. Correct or downgrade to `unconfirmed` any claim that does not hold.
 5. Write the findings file (`002-findings.md`, or `001-findings.md` for a one-file run) from the template: the claims table, design-impacting findings with the DESIGN.md section or ADR each affects and the follow-up, and what was not checked.
 6. Cross-link: each design-impacting finding links the ADR, plan task, contract change or audit finding that acts on it, once that record exists; those records cite `research/YYYYMMDD-slug#C-NNN`.
