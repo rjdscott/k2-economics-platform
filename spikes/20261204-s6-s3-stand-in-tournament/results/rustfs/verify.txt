@@ -1,0 +1,6 @@
+PASS T16.table [G11] 7 small rows and 2000000 BIG rows read back (0.13 s)
+PASS T16.objects [G11] 3 conditional-put objects keep their first bytes (0.01 s)
+PASS T16.versions [G11] 2 versions still listed (0.00 s)
+PASS T16.staging [G11] staging Parquet reads back (0.07 s)
+run_py_sha256=0481bb1f41cc367aefbaae1c705ddec88d16a1d2084fd1de0bb5d57ef537ccb4
+gate_failures=[]

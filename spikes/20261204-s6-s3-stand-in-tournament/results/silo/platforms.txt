@@ -1,0 +1,26 @@
+Name:      docker.io/pgsty/silo@sha256:a72e17773bdeb151999f9bf9d3bd842fb03850a577b730ab8c63343bb1f468fd
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:a72e17773bdeb151999f9bf9d3bd842fb03850a577b730ab8c63343bb1f468fd
+           
+Manifests: 
+  Name:        docker.io/pgsty/silo@sha256:8056c033a216d83b2a00309c5bf2505a3108d4d4f02be4c2b43e2fd998da320c
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/pgsty/silo@sha256:651dc5ad4ad4fdd7481b4b03e4121082dd4bdb5a015e6b82c18a230a16388ddc
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:8056c033a216d83b2a00309c5bf2505a3108d4d4f02be4c2b43e2fd998da320c
+               
+  Name:        docker.io/pgsty/silo@sha256:38359caa0d1e1bf0c89ed2f9db765236fea318ad7756bc32efabeee46b6ae074
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        docker.io/pgsty/silo@sha256:1bd2cfbf683c911d12e4e80524ea924e7d8f47e1c41ba1795701f99ea8a94d23
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:38359caa0d1e1bf0c89ed2f9db765236fea318ad7756bc32efabeee46b6ae074
+    vnd.docker.reference.type:   attestation-manifest

@@ -1,0 +1,10 @@
+{
+ "candidate": "seaweedfs",
+ "seconds": [
+  4.33,
+  4.25,
+  4.25
+ ],
+ "median": 4.25,
+ "gate_G5_under_60s": true
+}

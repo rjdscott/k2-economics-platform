@@ -1,0 +1,3 @@
+PID                 UID                 COMMAND
+67433               10001               /usr/bin/rustfs /data
+config_user=rustfs

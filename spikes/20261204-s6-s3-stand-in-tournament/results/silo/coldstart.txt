@@ -1,0 +1,4 @@
+run 1: 1.28 s
+run 2: 1.38 s
+run 3: 0.84 s
+{"candidate": "silo", "seconds": [1.28, 1.38, 0.84], "median": 1.28, "gate_G5_under_60s": true}

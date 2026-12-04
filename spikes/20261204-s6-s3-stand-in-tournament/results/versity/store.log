@@ -1,0 +1,55 @@
+store-1  | Bucket versioning enabled with directory: /data/versions
+store-1  | No IAM service configured, enabling single account mode
+store-1  | ┌────────────────────────────────────────────────────────────────────┐
+store-1  | │                             VersityGW                              │
+store-1  | │Version v1.11.0, Build e42ae7ab8107201e64e52ee024824e8cab3683b3, BuildTime 2026-11-06T23:00:44Z│
+store-1  | │               (bound on host 0.0.0.0 and port 7070)                │
+store-1  | │                                                                    │
+store-1  | │Admin/S3 service listening on:                                      │
+store-1  | │  http://127.0.0.1:7070                                             │
+store-1  | │  http://[::1]:7070                                                 │
+store-1  | │  http://172.19.0.3:7070                                            │
+store-1  | └────────────────────────────────────────────────────────────────────┘
+store-1  | 05:06:58 | vgw | 200 |      24.804µs | ::1 | GET | /health | - | 
+store-1  | 05:06:59 | vgw | 200 |      14.466µs | ::1 | GET | /health | - | 
+store-1  | 05:07:00 | vgw | 200 |      11.025µs | ::1 | GET | /health | - | 
+store-1  | 05:07:01 | vgw | 200 |      13.898µs | ::1 | GET | /health | - | 
+store-1  | 05:07:02 | vgw | 200 |     425.706µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/metadata/snap-2794374782035487705-0-abbbd6e1-f792-429e-a4dc-e0b60da3cbf2.avro | - | 
+store-1  | 05:07:02 | vgw | 200 |     126.979µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/metadata/abbbd6e1-f792-429e-a4dc-e0b60da3cbf2-m0.avro | - | 
+store-1  | 05:07:02 | vgw | 200 |     153.824µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/metadata/c4133acd-8128-48a2-9c38-158d0b57dfc2-m0.avro | - | 
+store-1  | 05:07:02 | vgw | 200 |     143.873µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/metadata/b738de19-55c0-43d5-b139-94bb4d27cca0-m0.avro | - | 
+store-1  | 05:07:02 | vgw | 200 |      99.168µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/metadata/2852cdae-423d-4680-94b9-413b8b95a155-m0.avro | - | 
+store-1  | 05:07:02 | vgw | 206 |     265.049µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-b738de19-55c0-43d5-b139-94bb4d27cca0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |      191.52µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-2852cdae-423d-4680-94b9-413b8b95a155.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     227.199µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-c4133acd-8128-48a2-9c38-158d0b57dfc2.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     430.504µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-abbbd6e1-f792-429e-a4dc-e0b60da3cbf2.parquet | - | 
+store-1  | 05:07:02 | vgw | 20605:07:02 | vgw | 206 |     289.471µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-c4133acd-8128-48a2-9c38-158d0b57dfc2.parquet | - | 
+store-1  |  |     279.637µs | 172.19.0.5 | GET | /s6-warehouse/s6-static/01a23f72-b341-70b3-bd93-0c32f568e2aa/data/00000-0-c4133acd-8128-48a2-9c38-158d0b57dfc2.parquet | - | 
+store-1  | 05:07:02 | vgw | 200 |      17.095µs | ::1 | GET | /health | - | 
+store-1  | 05:07:02 | vgw | 200 |     195.589µs | 172.19.0.5 | GET | /s6-plain/landing/s6/1a3641d8ba50453cba044bb67594e2ce.json | - | 
+store-1  | 05:07:02 | vgw | 200 |     164.084µs | 172.19.0.5 | GET | /s6-versioned/landing/s6/60a543c144f04257940b474d50ddbb71.json | - | 
+store-1  | 05:07:02 | vgw | 200 |     189.744µs | 172.19.0.5 | GET | /s6-locked/landing/s6/1a49caa53e834403b1bcef87fa44b407.json | - | 
+store-1  | 05:07:02 | vgw | 200 |     169.362µs | 172.19.0.5 | GET | /s6-versioned | - | versions=&prefix=landing%2Fv%2Ff34f22d77a4e4af18564fdc8a2f50162.json&encoding-type=url
+store-1  | 05:07:02 | vgw | 200 |     209.093µs | 172.19.0.5 | HEAD | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |      228.29µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     767.128µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |      523.17µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     1.42699ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.396397ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.404369ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.274129ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     179.974µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     759.246µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.222518ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     176.396µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    2.432637ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.173058ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    3.438337ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     279.876µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    3.486803ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    3.751572ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    4.502966ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     879.666µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    1.250376ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |    4.770847ms | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 
+store-1  | 05:07:02 | vgw | 206 |     369.005µs | 172.19.0.5 | GET | /s6-warehouse/staging/run1/part-0.parquet | - | 

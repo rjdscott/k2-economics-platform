@@ -1,0 +1,16 @@
+# SeaweedFS 4.56, `weed mini`: master, volume, filer and S3 (with STS) in one process.
+services:
+  store:
+    image: chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d # 4.56
+    user: "1000:1000"
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: s6admin
+      AWS_SECRET_ACCESS_KEY: s6-local-only-secret
+    volumes:
+      - store:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8333/healthz"]
+      interval: 1s
+      timeout: 5s
+      retries: 120

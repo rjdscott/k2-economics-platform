@@ -1,0 +1,14 @@
+PASS T14 [G5] median 4.25 s
+PASS T1 [G5] stack healthy in 6.4 s
+PASS T1.pinned every image pinned by digest
+PASS T2.store [G4] no uid 0 process; uids 1000
+PASS T2.lakekeeper [G4] no uid 0 process; uids 65532
+PASS T2.postgres [G4] no uid 0 process; uids 999
+PASS T2.platforms [G3] chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d lists linux/amd64 and linux/arm64
+PASS T2.rootless Docker is not rootless
+INFO T15.idle s6-seaweedfs-store-1 110.4MiB / 39.16GiB
+INFO run.py wall 5.9 s
+PASS T15 [G16] store peak 599 MiB over 9 samples; stack peak at most 728 MiB (sum of service peaks); image 284 MiB uncompressed (host platform)
+PASS T16.recreated every container id changed
+PASS T16.volume named volume s6-seaweedfs_store at /data
+DONE seaweedfs gate_failures=0

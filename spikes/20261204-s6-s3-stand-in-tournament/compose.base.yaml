@@ -1,0 +1,51 @@
+# Spike S6 base stack, shared by every candidate: Postgres 16 and Lakekeeper 0.15.1.
+# Each candidate overlay (candidates/<c>/compose.yaml) adds the service `store`.
+# Throwaway: credentials are local placeholders, not secrets.
+services:
+  postgres:
+    image: postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a # postgres:16
+    user: "999:999"
+    environment:
+      POSTGRES_USER: lakekeeper
+      POSTGRES_PASSWORD: s6-local-only
+      POSTGRES_DB: lakekeeper
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lakekeeper -d lakekeeper"]
+      interval: 1s
+      timeout: 5s
+      retries: 120
+
+  migrate:
+    image: quay.io/lakekeeper/catalog@sha256:22dcb6044c106a962c242b70051bd226bd50c9134c763121d8713c37fe9a70ec # v0.15.1
+    user: "65532:65532"
+    command: ["migrate"]
+    environment: &lakekeeper-env
+      LAKEKEEPER__PG_DATABASE_URL_WRITE: postgresql://lakekeeper:s6-local-only@postgres:5432/lakekeeper
+      LAKEKEEPER__PG_DATABASE_URL_READ: postgresql://lakekeeper:s6-local-only@postgres:5432/lakekeeper
+      LAKEKEEPER__PG_ENCRYPTION_KEY: s6-local-only-placeholder
+      RUST_LOG: info
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  lakekeeper:
+    image: quay.io/lakekeeper/catalog@sha256:22dcb6044c106a962c242b70051bd226bd50c9134c763121d8713c37fe9a70ec # v0.15.1
+    user: "65532:65532"
+    command: ["serve"]
+    environment: *lakekeeper-env
+    healthcheck:
+      test: ["CMD", "/home/nonroot/lakekeeper", "healthcheck"]
+      interval: 1s
+      timeout: 5s
+      retries: 120
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      store:
+        condition: service_healthy
+
+volumes:
+  pg: {}
+  store: {}

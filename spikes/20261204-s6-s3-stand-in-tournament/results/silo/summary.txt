@@ -1,0 +1,14 @@
+PASS T14 [G5] median 1.28 s
+PASS T1 [G5] stack healthy in 5.2 s
+PASS T1.pinned every image pinned by digest
+PASS T2.store [G4] no uid 0 process; uids 1000
+PASS T2.lakekeeper [G4] no uid 0 process; uids 65532
+PASS T2.postgres [G4] no uid 0 process; uids 999
+PASS T2.platforms [G3] pgsty/silo@sha256:a72e17773bdeb151999f9bf9d3bd842fb03850a577b730ab8c63343bb1f468fd lists linux/amd64 and linux/arm64
+PASS T2.rootless Docker is not rootless
+INFO T15.idle s6-silo-store-1 90.64MiB / 39.16GiB
+INFO run.py wall 5.1 s
+PASS T15 [G16] store peak 193 MiB over 8 samples; stack peak at most 312 MiB (sum of service peaks); image 36 MiB uncompressed (host platform)
+PASS T16.recreated every container id changed
+PASS T16.volume named volume s6-silo_store at /data
+DONE silo gate_failures=0

@@ -1,0 +1,14 @@
+PASS T14 [G5] median 1.69 s
+PASS T1 [G5] stack healthy in 4.8 s
+PASS T1.pinned every image pinned by digest
+PASS T2.store [G4] no uid 0 process; uids 1000
+PASS T2.lakekeeper [G4] no uid 0 process; uids 65532
+PASS T2.postgres [G4] no uid 0 process; uids 999
+PASS T2.platforms [G3] versity/versitygw@sha256:8319a530d08d537426e2f855bae5280709795dc73a3f0c347973ef915d6343c5 lists linux/amd64 and linux/arm64
+PASS T2.rootless Docker is not rootless
+INFO T15.idle s6-versity-store-1 15.62MiB / 39.16GiB
+INFO run.py wall 4.9 s
+PASS T15 [G16] store peak 51 MiB over 7 samples; stack peak at most 168 MiB (sum of service peaks); image 36 MiB uncompressed (host platform)
+PASS T16.recreated every container id changed
+PASS T16.volume named volume s6-versity_store at /data
+DONE versity gate_failures=0

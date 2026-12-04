@@ -1,0 +1,3 @@
+s6-versity-lakekeeper-1 29.32MiB / 39.16GiB
+s6-versity-postgres-1 51.17MiB / 39.16GiB
+s6-versity-store-1 15.62MiB / 39.16GiB

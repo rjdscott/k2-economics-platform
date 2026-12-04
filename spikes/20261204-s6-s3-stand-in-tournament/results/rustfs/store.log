@@ -1,0 +1,3 @@
+store-1  | Initializing data directories: /data
+store-1  | Initializing log directory: /logs
+store-1  | Starting: /usr/bin/rustfs  /data

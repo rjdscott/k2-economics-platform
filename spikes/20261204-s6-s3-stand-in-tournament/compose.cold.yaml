@@ -1,0 +1,5 @@
+# T14 only: put the store on a network made beforehand, where the probe container already waits.
+networks:
+  default:
+    name: s6-cold
+    external: true

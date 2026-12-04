@@ -1,0 +1,17 @@
+# Silo RELEASE.2026-11-12T00-00-00Z, distroless tag: a maintained MinIO fork, S3 and STS in one process.
+# Its /data is world-writable in the image, so a named volume works with a non-root `user:`.
+services:
+  store:
+    image: pgsty/silo@sha256:a72e17773bdeb151999f9bf9d3bd842fb03850a577b730ab8c63343bb1f468fd # RELEASE.2026-11-12T00-00-00Z-distroless
+    user: "1000:1000"
+    command: ["server", "/data"]
+    environment:
+      MINIO_ROOT_USER: s6admin
+      MINIO_ROOT_PASSWORD: s6-local-only-secret
+    volumes:
+      - store:/data
+    healthcheck:
+      test: ["CMD", "/usr/bin/silo", "healthcheck", "ready"]
+      interval: 1s
+      timeout: 5s
+      retries: 120

@@ -1,0 +1,16 @@
+# RustFS 1.0.7: non-root (uid 10001) by default; /data is owned by that user in the image.
+services:
+  store:
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c # 1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: s6admin
+      RUSTFS_SECRET_KEY: s6-local-only-secret
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+    volumes:
+      - store:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 1s
+      timeout: 5s
+      retries: 120

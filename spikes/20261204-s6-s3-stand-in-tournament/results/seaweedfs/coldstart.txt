@@ -1,0 +1,4 @@
+run 1: 4.33 s
+run 2: 4.25 s
+run 3: 4.25 s
+{"candidate": "seaweedfs", "seconds": [4.33, 4.25, 4.25], "median": 4.25, "gate_G5_under_60s": true}

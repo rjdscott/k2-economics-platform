@@ -1,0 +1,36 @@
+{
+ "candidate": "versity",
+ "run_py_sha256": "0481bb1f41cc367aefbaae1c705ddec88d16a1d2084fd1de0bb5d57ef537ccb4",
+ "versions": {},
+ "checks": [
+  {
+   "id": "T16.table",
+   "gate": "G11",
+   "status": "PASS",
+   "detail": "7 small rows and 2000000 BIG rows read back",
+   "seconds": 0.126
+  },
+  {
+   "id": "T16.objects",
+   "gate": "G11",
+   "status": "PASS",
+   "detail": "3 conditional-put objects keep their first bytes",
+   "seconds": 0.009
+  },
+  {
+   "id": "T16.versions",
+   "gate": "G11",
+   "status": "PASS",
+   "detail": "2 versions still listed",
+   "seconds": 0.002
+  },
+  {
+   "id": "T16.staging",
+   "gate": "G11",
+   "status": "PASS",
+   "detail": "staging Parquet reads back",
+   "seconds": 0.058
+  }
+ ],
+ "gate_failures": []
+}
