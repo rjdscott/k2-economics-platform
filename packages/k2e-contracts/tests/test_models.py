@@ -8,7 +8,7 @@ contracts, so the models are proven against what a contract file actually loads 
 
 import copy
 import re
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -48,7 +48,7 @@ def base(kind: str) -> Doc:
         text = (EXAMPLES / "dataset.yaml").read_text()
         assert text.count(UNQUOTED_MAX_ABS) == 1
         return load_text(text.replace(UNQUOTED_MAX_ABS, '{percent: "0.5", index: "1.0"}'))
-    return load({"Source": "source.yaml"}[kind])
+    return load({"Source": "source.yaml", "Calendar": "calendar.yaml"}[kind])
 
 
 def validation_errors(kind: str, doc: Doc) -> list[tuple[Loc, str]]:
@@ -90,7 +90,7 @@ def test_example_is_verbatim_from_design(heading: str, index: int, name: str) ->
     assert (EXAMPLES / name).read_text() == design_yaml_blocks(heading)[index]
 
 
-@pytest.mark.parametrize("kind", ["Source", "Dataset"])
+@pytest.mark.parametrize("kind", ["Source", "Dataset", "Calendar"])
 def test_valid_example(kind: str) -> None:
     contract = getattr(models, kind).model_validate(base(kind))
     assert contract.kind == kind
@@ -200,6 +200,49 @@ def test_key_mapping_maps_old_keys_to_keys_of_this_version() -> None:
     mapping = {"abs.cpi:3.10001.10.50": "abs.cpi:3.10001.10.50.M"}
     doc = mutated(base("Dataset"), ("key_mapping",), mapping)
     assert models.Dataset.model_validate(doc).key_mapping == mapping
+
+
+def test_calendar_example_values() -> None:
+    first, second = models.Calendar.model_validate(base("Calendar")).entries
+    assert first.dataset_id == "abs.cpi"
+    assert first.scheduled_at == datetime(2027, 1, 27, 11, 30)  # local, no offset
+    assert first.timezone == "Australia/Sydney"
+    assert first.note == "December 2026 reference month"
+    assert second.note is None
+
+
+def test_calendar_takes_an_unquoted_local_timestamp() -> None:
+    doc = load_text("at: 2027-01-27T11:30:00\n")  # loads as a naive datetime
+    doc = mutated(base("Calendar"), ("entries", 0, "scheduled_at"), doc["at"])
+    entry = models.Calendar.model_validate(doc).entries[0]
+    assert entry.scheduled_at == datetime(2027, 1, 27, 11, 30)
+
+
+@pytest.mark.parametrize("kind", ["Source", "Dataset", "Calendar"])
+def test_kind_registry_dispatches(kind: str) -> None:
+    contract = models.validate_contract(base(kind))
+    assert type(contract) is models.KINDS[kind]
+
+
+@pytest.mark.parametrize(
+    ("doc", "loc"),
+    [({"kind": "Product"}, ("kind",)), ({"id": "abs"}, ("kind",)), (["Source"], ())],
+    ids=["unknown kind", "no kind", "not a mapping"],
+)
+def test_kind_registry_rejects(doc: object, loc: Loc) -> None:
+    with pytest.raises(ValidationError) as info:
+        models.validate_contract(doc)
+    errors = info.value.errors()
+    assert [error["loc"] for error in errors] == [loc]
+    assert "Source, Dataset, Calendar" in errors[0]["msg"]
+
+
+@pytest.mark.parametrize("kind", ["Source", "Dataset", "Calendar"])
+def test_json_round_trip(kind: str) -> None:
+    """A validated contract dumps to JSON that validates back to an equal contract."""
+    model = getattr(models, kind)
+    contract = model.model_validate(base(kind))
+    assert model.model_validate_json(contract.model_dump_json(by_alias=True)) == contract
 
 
 INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
@@ -681,6 +724,84 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
         ("key_mapping",),
         "5 dimensions",
     ),
+    ("unknown field", "Calendar", ("entries", 0, "time"), "11:30", ("entries", 0, "time"), "Extra"),
+    ("title not a calendar field", "Calendar", ("title",), "ABS", ("title",), "Extra"),
+    ("id upper case", "Calendar", ("id",), "ABS", ("id",), "pattern"),
+    ("version missing", "Calendar", ("version",), DROP, ("version",), "required"),
+    ("entries missing", "Calendar", ("entries",), DROP, ("entries",), "required"),
+    (
+        "dataset id malformed",
+        "Calendar",
+        ("entries", 0, "dataset_id"),
+        "cpi",
+        ("entries", 0, "dataset_id"),
+        "pattern",
+    ),
+    (
+        "dataset of another source",
+        "Calendar",
+        ("entries", 0, "dataset_id"),
+        "rba.f1",
+        ("entries",),
+        "abs.",
+    ),
+    (
+        "entry listed twice",
+        "Calendar",
+        ("entries", 1, "scheduled_at"),
+        "2027-01-27T11:30",
+        ("entries",),
+        "twice",
+    ),
+    (
+        "scheduled_at with offset",
+        "Calendar",
+        ("entries", 0, "scheduled_at"),
+        "2027-01-27T11:30+11:00",
+        ("entries", 0, "scheduled_at"),
+        "no offset",
+    ),
+    (
+        "scheduled_at aware",
+        "Calendar",
+        ("entries", 0, "scheduled_at"),
+        datetime(2027, 1, 27, 0, 30, tzinfo=UTC),
+        ("entries", 0, "scheduled_at"),
+        "no offset",
+    ),
+    (
+        "scheduled_at date only",
+        "Calendar",
+        ("entries", 0, "scheduled_at"),
+        "2027-01-27",
+        ("entries", 0, "scheduled_at"),
+        "no offset",
+    ),
+    (
+        "scheduled_at not a day",
+        "Calendar",
+        ("entries", 0, "scheduled_at"),
+        "2027-02-30T11:30",
+        ("entries", 0, "scheduled_at"),
+        "no offset",
+    ),
+    (
+        "scheduled_at as number",
+        "Calendar",
+        ("entries", 0, "scheduled_at"),
+        1800000000,
+        ("entries", 0, "scheduled_at"),
+        "no offset",
+    ),
+    (
+        "timezone not a zone name",
+        "Calendar",
+        ("entries", 0, "timezone"),
+        "Sydney time",
+        ("entries", 0, "timezone"),
+        "pattern",
+    ),
+    ("note empty", "Calendar", ("entries", 0, "note"), "", ("entries", 0, "note"), "at least 1"),
 ]
 
 
