@@ -2,9 +2,9 @@
 
 - Date: 2026-12-04
 - Practice: work-plan
-- Status: Draft (independent review pending)
-- Author: lead session, from the reports of the wave 2 agents (Opus and Sonnet)
-- Links: [001-plan.md](001-plan.md), [004-wave-1-findings.md](004-wave-1-findings.md), [006-contract-model-readings.md](006-contract-model-readings.md), [owner decisions O43 and O44](../20261204-v1-implementation-plan/006-owner-decisions-wave-2-start.md), [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md)
+- Status: Final, pending independent re-review
+- Author: lead session, from the reports of the wave 2 agents (Opus and Sonnet) and the review fix agents
+- Links: [001-plan.md](001-plan.md), [004-wave-1-findings.md](004-wave-1-findings.md), [006-contract-model-readings.md](006-contract-model-readings.md), [008-contract-model-readings-update.md](008-contract-model-readings-update.md), [owner decisions O43 and O44](../20261204-v1-implementation-plan/006-owner-decisions-wave-2-start.md), [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md), [review fixes](../../reviews/20261204-m0-wave-2/002-fixes.md)
 
 This file joins up what wave 2 built and found. Each item lives in full in its own record or code; this file says what it means, what is unverified, and who decides. It changes no decision by itself.
 
@@ -12,8 +12,8 @@ This file joins up what wave 2 built and found. Each item lives in full in its o
 
 | Task | Output | Result in one line |
 |---|---|---|
-| M0.2a | `Makefile`, `.pre-commit-config.yaml`, `ops/scripts/commit_msg_lint.py`, `tests/hooks/` | `make bootstrap`, `lint`, `test`, `ci`; eight hooks, six from five repositories pinned by commit and two local (mypy, commit message lint); Conventional Commit lint of the pull request title and commit range (the local `commit-msg` hook is not installed, R-001); ruamel.yaml locked, `import yaml` banned |
-| M0.3b | `.claude/settings.json`, `.github/CODEOWNERS`, `.github/pull_request_template.md`, `tests/repo/test_review_enforcement.py` | Deny rules as defence in depth; owner on every path; definition-of-done checklist |
+| M0.2a | `Makefile`, `.pre-commit-config.yaml`, `ops/scripts/commit_msg_lint.py`, `tests/hooks/` | `make bootstrap`, `lint`, `test`, `ci`; eight hooks, six from five repositories pinned by commit and two local (mypy, commit message lint); Conventional Commit lint of the pull request title, the commit range and, since R-001, each local commit through the `commit-msg` hook; ruamel.yaml locked, `import yaml` banned |
+| M0.3b | `.claude/settings.json`, `.github/CODEOWNERS`, `.github/pull_request_template.md`, `tests/repo/test_review_enforcement.py` | 81 deny rules as defence in depth; owner on every path, nine named; definition-of-done checklist |
 | M0.4a | `packages/k2e-contracts` | `Source`, `Dataset`, `Calendar` models proven against the DESIGN section 5 examples |
 | M0.7 | `packages/k2e-observability`, `packages/k2e-lineage` | Logs, traces, metrics, lineage; `assert_emits_signals` |
 | M0.8a | `packages/k2e-cli` (`fixtures.py`, `main.py`) | `k2e fixtures record`, failing closed until M0.8b |
@@ -39,8 +39,11 @@ flowchart LR
   R6 --> W24["W2-4: owner decides four readings"]
   CM --> GAP["No ingest fields for rba_table and apra_xlsx"]
   GAP --> M16["PLAN M1.6"]
+  CM --> D52["DESIGN 5.2: blank text refused"]
   OB["Observability"] --> UUID["run_id must be a UUID"]
   UUID --> D73["DESIGN 7.3"]
+  OB --> D111["DESIGN 11.1: lineage file, metric rule"]
+  REC["Fixture recorder"] --> D125["DESIGN 12.5: recorder and sidecar"]
 ```
 
 ## Findings that need the owner
@@ -70,14 +73,21 @@ flowchart LR
 ### W2-3. Deny rules go further than the owner's approval (owner confirms or cuts)
 
 - O33 approved deny rules for force push, pushes to `main`, `gh pr merge`, GitHub API writes and `git config` changes.
-- The task also denies, following DESIGN section 12.4: `terraform apply` and `destroy`, AWS write commands, every `gh secret` and `gh variable` command (reads included), `gh workflow run`, `enable` and `disable`, `gh repo edit`, `delete`, `archive` and `rename`, and edits under `build/`. All are restrictions that match existing CLAUDE.md rules.
-- Limits: the patterns are best effort, and the review found forms that pass them (listed under "After independent review"). The tests check the file with an emulator written from the documented matching rules, not against Claude Code's enforcement, and the emulator departs from those rules in two ways: it treats a heredoc body as commands, and it applies the bare-command relaxation to patterns with more than one wildcard (R-014). The server-side ruleset stays the control.
-- Effect on the lead: once merged, the lead session's `gh api` writes in the denied forms are refused, which covers applying repository settings through the API, though the review found forms that still pass (R-003). `gh pr edit --body` stays allowed. `git config` reads are denied along with writes.
+- Final count: 81 rules in `.claude/settings.json`, against 84 before the review fixes (`e3dc28e`). The fixes close every bypass the review listed under R-003: options before the subcommand (`gh pr -R`, `gh pr --repo`, `gh workflow -R`, `git -c`, `git -C`, `git --git-dir`, `git --no-pager`, `git -p`), short-flag clusters (`gh api -iX`, `-if`, `-iF`; `git push -uf`, `-vf`), abbreviated long options (`--mir`, `--del`, `--al`), `git push -d`, `heads/main`, `gh alias set` and `import`, `git -c alias.*` and `--config-env`, every `git remote` change, and `gh repo sync`.
+- Beyond O33, following DESIGN section 12.4: `terraform` and `tofu` `apply` and `destroy` wherever they appear in the line; every `gh secret` and `gh variable` command, reads included; `gh workflow run`, `enable` and `disable`; `gh repo edit`, `delete`, `archive` and `rename`; edits under `build/`.
+- **Every `aws` command is now denied to agents, reads included** (`aws *`). It replaces 17 rules for AWS write verbs, which missed global options before the service and verbs such as `aws lambda invoke`. This is the fix agent's own broadening, beyond what the review asked. The owner confirms it, or asks for write verbs only.
+- New false positives from the fixes, each refused although harmless: every AWS read (`aws s3 ls`, `aws sts get-caller-identity`); any option before `push` or `remote` (`git -C . push -u origin feature`, `git -C . remote -v`); any `git -c` (`git -c core.pager=cat log`); a push that has a dash option and ends in `f` (`git push -u origin fix/perf`); any `gh pr -R` command with `merge` later in the line (`gh pr -R o/r create --title 'feat: merge the wave'`); `terraform plan -destroy`.
+- False positives from before, kept and recorded with a way round (R-013; no rule was narrowed): `git config` reads (`git var GIT_AUTHOR_IDENT`); `gh secret list` and `gh variable list`; `gh api -X GET` (drop `-X`; GET is the default); `--method GET` with a lower-case verb in the path, such as `branches/patch-1`; read-only `gh api graphql`; a `+` in a branch name. Deny rules beat allow rules, so none can be re-allowed.
+- Bypasses inherent to prefix matching, which only the server-side ruleset closes (listed in the test's docstring): another spelling of the program (an absolute path, `sh -c`, `python3 -c` with `subprocess`, `env`, `exec`, `eval`, `xargs`, a Makefile recipe or script, `git push --exec`); `curl` with `$(gh auth token)` against the REST API; values the text does not show (shell variables, implicit refspecs such as `git push` while on `main`, glob refspecs, aliases already in git or gh configuration, `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS`); short-flag clusters the rules cannot enumerate (`git push -uvfq`, `git push -ud`); git commands that write `.git/config` as a side effect (`git push -u`, `git branch --set-upstream-to`, `git checkout --track`, `git worktree add`). Quoting is not a bypass: `git push origin 'main'` was denied live.
+- Not added, pending the owner: `gh run rerun`, `gh repo deploy-key add`, `gh repo create`, `gh release create`, `terraform state rm` and `terraform import`. The review's other gaps beyond O33 (`terraform -chdir=infra apply`, `tofu -chdir=infra destroy`, AWS global options, other AWS write verbs) are closed.
+- Limits: the tests check the file with an emulator written from the documented matching rules, not against Claude Code's enforcement. Since R-014 the emulator treats a heredoc body as data and applies the bare-command relaxation only to a single trailing ` *`. The server-side ruleset stays the control.
+- Effect on the lead: once merged, `gh api` writes in the denied forms are refused, which covers applying repository settings through the API; `gh pr edit --body` stays allowed. `git config` reads and every `aws` command are refused too.
 
 ### W2-4. Contract model readings enforced before a decision (owner decides, or the models relax)
 
 - The review (R-010) found four readings in [006-contract-model-readings.md](006-contract-model-readings.md) that go beyond or against DESIGN and are enforced now: C2 and C3 close the dimension and attribute role lists (OECD, BIS and RBA may need more roles); C5 requires `archetype` on every dataset, while DESIGN 5.1 calls the Source's archetype a default; R16 extends DESIGN 8.1's "dimension" to attributes.
 - Options: confirm each, so DESIGN states it, or relax the models to DESIGN's wording until decided (C5: optional, defaulting to the Source's archetype). O1, a field table per kind in DESIGN 5, is queued for the DESIGN update that 006 feeds.
+- The R-004 and R-015 fixes tightened other readings and left these four as they were; [008-contract-model-readings-update.md](008-contract-model-readings-update.md) lists what changed.
 
 ## Design errors and gaps found (no owner decision; fixed here or queued)
 
@@ -85,29 +95,52 @@ flowchart LR
 - DESIGN section 4 said PyIceberg 0.12 has `fast_forward_branch`. It does not (research [20261204-s6-s3-stand-in-candidates](../../research/20261204-s6-s3-stand-in-candidates/001-findings.md) I-009). Spike S6 moved `main` with `set_current_snapshot` after an ancestry check on all four stores. The PyIceberg row of DESIGN 4 is corrected in this pull request, after the review. DESIGN 8.2 describes fast-forwarding `main` as a behaviour, which still holds; spike S2 is briefed with this and decides the method.
 - DESIGN 7.4: the poll DAG triggered by a landing event calls `k2e ingest`, which fetches and lands again; with an event on every manifest that never ends. The trigger should run `k2e ingest --no-fetch`. Queued for the M5 work plan.
 - DESIGN documents no ingest fields for the `rba_table` and `apra_xlsx` archetypes. A contract cannot yet say what to fetch from the RBA or APRA. Needs designing before M1.6.
-- `run_id` must be a UUID, because the OpenLineage client raises on a run id that is not one. DESIGN 6.2 already makes run ids UUIDv7; DESIGN 7.3 does not say that lineage depends on it.
-- New setting `K2E_LINEAGE_FILE` (default `build/openlineage/events.jsonl`), not in DESIGN section 11 or 13.
-- The contract models enforce about twenty rules DESIGN section 5 does not state. They are listed in [006-contract-model-readings.md](006-contract-model-readings.md), each marked for whether DESIGN should state it; four of them need the owner (W2-4).
-- The fixture sidecar file name (`<name>.sidecar.json`), its field names and the response-header allowlist were chosen by the task, because DESIGN 12.5 does not specify them. M0.8b reads the same names; DESIGN 12.5 should state them.
-- ADR 0028 says PyYAML is present only through pre-commit and yamllint. Since openlineage-python 1.55.0 it is also a runtime transitive (R-020). An accepted ADR is not rewritten, so the sentence needs an amending ADR; the `TID251` ban on `import yaml` stays.
+- `run_id` must be a UUID, because the OpenLineage event model (`Run`) raises on a run id that is not one. DESIGN 6.2 already makes run ids UUIDv7; DESIGN 7.3 does not say that lineage depends on it.
+- New setting `K2E_LINEAGE_FILE` (default `build/openlineage/events.jsonl`). DESIGN 11.1 states it after the review fixes; section 13 does not list it yet.
+- The contract models enforce about twenty rules DESIGN section 5 does not state. They are listed in [006-contract-model-readings.md](006-contract-model-readings.md), each marked for whether DESIGN should state it; four of them need the owner (W2-4). The review fixes changed some of them ([008-contract-model-readings-update.md](008-contract-model-readings-update.md)). DESIGN 5.2 now states one, a plain consequence of the licence gate: blank text is refused.
+- The fixture sidecar file name (`<name>.sidecar.json`), its field names and the response-header allowlist were chosen by the task, because DESIGN 12.5 did not specify them. DESIGN 12.5 now states them, with the rest of the recorder's behaviour; M0.8b reads the same names.
+- ADR 0028 says PyYAML is present only through pre-commit and yamllint. Since openlineage-python 1.55.0 it is also a runtime transitive (R-020). See "Queued amending ADRs".
+
+## Queued amending ADRs
+
+For a later wave. An Accepted ADR is not rewritten, so each needs an amending ADR.
+
+- **ADR 0028**, the sentence "No code imports PyYAML. pre-commit ... and yamllint depend on it": PyYAML is also a runtime transitive of openlineage-python 1.55.0 (R-020). The ruff `TID251` message repeats the sentence and changes with it; the ban on `import yaml` stays.
+- **ADR 0009**, "the OpenLineage client with file transport" in its decision and the "File transport" node in its diagram: since R-005, `k2e_lineage.emit` writes each event's JSON line with the library's event model and serialiser, and no client is used.
+- **ADR 0024**, the exemption for instrumentation metrics, stated by attribute and metric name: since R-027, `assert_emits_signals` exempts by meter scope (`opentelemetry.instrumentation.*`) and fails on any other step metric not named `k2e_*`.
+
+## Owner decisions on this pull request
+
+1. **ADR 0034**: accept RustFS as the local S3 stand-in (OT8), which M0.12 waits for. The optional conformance run against real S3 at gates is a separate approval, because it creates an AWS resource (W2-1).
+2. **ADR 0035, as revised** after R-009, R-017, R-018 and R-019: accept store on change. Acceptance also approves the capture role's read access to the landing bucket, an AWS permission, and starts its 14 DESIGN.md and 14 PLAN.md edits (W2-2).
+3. **Deny rules beyond O33** (W2-3): confirm or cut the extras that follow DESIGN 12.4; confirm or narrow `aws *`, which denies every AWS command to agents, reads included; accept the false positives listed; decide whether to add `gh run rerun`, `gh repo deploy-key add`, `gh repo create`, `gh release create`, `terraform state rm` and `terraform import`.
+4. **Contract model readings** C2, C3, C5 and R16 (W2-4): confirm each, so DESIGN states it, or relax the models.
+5. **1 MB as 1,000,000 bytes**: the recorder reads rule 7's "1 MB" as decimal, not 1 MiB (R-016), and DESIGN 12.5 now says so. Confirming it also needs CLAUDE.md rule 7 to say so, which only the owner edits.
+6. **Python lock release age**, for the owner or the lead (R-020, not fixed): re-lock with uv's `exclude-newer` 14 days back, as DESIGN 12.5 sets for Renovate and pnpm, or record an exception per package.
 
 ## Process notes
 
-- M0.8a arrived as one commit, so history does not show its tests failing first (rule 2). The other tasks show test commits before implementation, though test logic was also changed inside implementation commits `2141b1b`, `7d7c997` and `d41cd57`, and three intermediate commits fail `uv sync --locked` (R-021).
-- The hook tests download hook environments on first use; after `make bootstrap` they run from cache. With an empty hook cache and no network, 9 of 19 fail, and the "fails on seeded violation" cases pass without proving anything, because the hook could not install (R-011).
-- mypy excludes `docs/research/`, which the plan does not list; `docs/research/20261204-sizing/size.py` has 34 `--strict` errors (R-011). The reason for the exclusion is not recorded yet.
-- Integration found three things the task agents could not see: the home-path hygiene test fired on `/home/nonroot/` (the Lakekeeper image's service account; a narrow exception is recorded in the test), prettier and yamllint failed on spike files (now excluded, as ruff already was), and the verbatim DESIGN examples fail the YAML style rules (excluded, because a test keeps them byte-identical to DESIGN).
-- The independent review found three faults that neither the task agents nor integration saw, all to be fixed before merge: the `commit-msg` hook is never installed, so local commits are not linted (R-001); `make ci PR_TITLE=...` runs shell commands when the title holds a double quote, a backtick or `$(...)` (R-002); and an `openlineage.yml` in the working directory, or `OPENLINEAGE__*` variables, can silently drop or change lineage events (R-005).
+- M0.8a arrived as one commit, so history does not show its tests failing first (rule 2). The other tasks show test commits before implementation, though test logic was also changed inside implementation commits `2141b1b`, `7d7c997` and `d41cd57`, and three intermediate commits fail `uv sync --locked` (R-021). The review fixes kept test logic in test commits: each fix commit that touches a test removes only the strict `xfail` marker its test commit added, and no fix commit changes the lock. One fix test, `59eb3cb` (R-006), came after its fix, so it was not red first.
+- The hook tests download hook environments on first use; after `make bootstrap` they run from cache. Before R-011, with an empty hook cache and no network, 9 of 19 failed, and the "fails on seeded violation" cases passed without proving anything, because the hook could not install. Now they skip on a cold cache, and a seeded failure counts only when the output names the seeded rule.
+- mypy excludes `docs/research/`, which the plan did not list; `docs/research/20261204-sizing/size.py` has 34 `--strict` errors (R-011). The reason, that its scripts are kept as written as the record that cites them, is now in the config comment and the M0 plan note.
+- Integration found three things the task agents could not see: the home-path hygiene test fired on the nonroot home path inside the Lakekeeper image (its service account; a narrow exception is recorded in the test), prettier and yamllint failed on spike files (now excluded, as ruff already was), and the verbatim DESIGN examples fail the YAML style rules (excluded, because a test keeps them byte-identical to DESIGN).
+- The independent review found three faults that neither the task agents nor integration saw, all fixed before merge: the `commit-msg` hook was never installed, so local commits were not linted (R-001); `make ci PR_TITLE=...` ran shell commands when the title held a double quote, a backtick or `$(...)` (R-002); and an `openlineage.yml` in the working directory, or `OPENLINEAGE__*` variables, could silently drop or change lineage events (R-005).
+- R-002, the lesson: the Makefile pasted an untrusted value into a recipe line, the fault DESIGN 12.5 already forbids in workflows (`${{ github.event.* }}` inside `run:`). No linter checks a Makefile for it. The rule now holds for recipes too: untrusted text reaches a recipe only as an environment variable that the shell quotes, and `test_make_ci_pr_title_executes_nothing` proves it for `PR_TITLE`.
+- R-005, the lesson: the task wrapped a library client without checking what configuration the client reads on its own, and its tests passed because their environment had none. A client that reads files or environment variables is an untested input. The fix bypasses the client and writes the event line itself, and the test runs `emit` under seven hostile configurations.
+- Found while committing the review fixes record: with both hook types installed (R-001), every hook without a `stages` key also runs at the `commit-msg` stage, because `.pre-commit-config.yaml` sets no `default_stages`. prettier is then given the message file, finds no matching file and fails, so every commit fails. `test_bootstrap_installs_both_hook_types` checks only that both hook files exist. The fix, `default_stages: [pre-commit]`, and a test that a commit succeeds with both hooks installed are for the lead; until then the documentation commits of this pass skip prettier with `SKIP=prettier`, after prettier passed at the `pre-commit` stage.
 - The spike S6 branch was built on the unsquashed wave 1 branch; its five commits were cherry-picked so that old history did not return.
 
 ## Verification status
 
 - Run by the lead on the merged branch: `make bootstrap`, `make lint`, `make test` (275 passed, 98% coverage), `make ci`.
+- Run after the review fixes, on `ccec7f2` with this record's documentation changes: `uv sync --locked`, `uv run pre-commit install-hooks`, `make lint` (every hook passed) and `make test` (497 passed, none skipped, 99% coverage).
 - The independent review re-ran what could be re-run; its results are summarised below. Not re-run by it: the S6 tournament for SeaweedFS and Versity, arm64 hardware and GitHub-hosted runners, the S6 paper round, and live enforcement of every deny-rule form.
 
 ## After independent review
 
 The [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md) gave **approve with changes**: 0 blockers, 9 majors (R-001 to R-009) and 18 minors (R-010 to R-027). R-001 to R-005 are to be fixed before merge; R-006 to R-008 cannot be reached while recording fails closed, so they may move to the M0.8b plan as its first failing tests; R-009 must be resolved before the owner accepts ADR 0035. Every check it could re-run reproduced. The overstatements it found in this record (R-022) are corrected above.
+
+**Fixes.** Every finding has a row in [002-fixes.md](../../reviews/20261204-m0-wave-2/002-fixes.md). R-001 to R-005 are fixed before merge. R-006 to R-008 are fixed in this pull request rather than moved to M0.8b. R-009 is resolved in ADR 0035, ahead of the owner's decision. R-013, R-014, R-015 and R-024 are partly fixed, R-020 is not fixed (owner decision 6), and R-010 is W2-4.
 
 **RustFS re-run.** The reviewer ran the committed `tournament.sh`, unchanged, from a copy of the spike directory on the same host as the recorded runs:
 
@@ -123,9 +156,4 @@ The [wave 2 review](../../reviews/20261204-m0-wave-2/001-review.md) gave **appro
 
 Every gate, scored and information line matched, and Silo's re-run matched too. The 9.9 s wall time is just over twice the fastest recorded (Versity, 4.9 s), which by the rubric costs one speed point (99 to 98); the ranking does not change (R-025). The cold-start median varies by a factor of two between runs, always far inside the 3-second band, so ADR 0034 now says about 1 s (R-026).
 
-**Deny-rule limits**, from the review's "Deny rules" section:
-
-- Bypasses of the O33 blocks that more rules can close (R-003): `gh pr -R <repo> merge` and `gh pr --repo <repo> merge`; `gh api -iX PUT`, `gh api -if field=value` and any short-flag cluster ending in `X`, `f` or `F`; `gh alias set` followed by the alias; `gh workflow -R <repo> run`; `git push -uf` and other clusters containing `f`; options before `push` (`git -c <key>=<value> push --force`, `git --git-dir=.git push`, `git --no-pager push origin main`); `git push -d`; `git --git-dir=.git config`, `git remote set-url` and `git branch --set-upstream-to`.
-- Gaps beyond O33, in DESIGN 12.4's spirit, raised as minor follow-ups: `gh run rerun`, `gh repo deploy-key add`, `gh repo create`, `gh release create`; `terraform -chdir=infra apply`, `tofu -chdir=infra destroy`, `terraform state rm`, `terraform import`; AWS global options before `s3` (`--profile`, `--region`); `aws s3api`, `ec2`, `iam` and other write verbs.
-- Bypasses inherent to prefix matching, which only the server-side ruleset closes: an absolute path, `sh -c '...'` or `python3 -c` with `subprocess`; `curl` with `$(gh auth token)` against the REST API; shell variables (`B=main; git push origin $B`); implicit refspecs (`git push` or `git push origin HEAD` while on `main`); glob refspecs. Quoting is not a bypass: `git push <remote> 'main'` was denied live.
-- False positives (R-013), each refused although harmless: every `git config` read; `gh secret list` and `gh variable list`; `gh api -X GET` and GET queries with `-f` or `-F`; read-only `gh api graphql`; `--method GET` paths containing `put`, `post`, `patch` or `delete` in lower case (for example `branches/patch-1`); `aws s3 cp` downloads; branch names containing `+`. Deny rules take precedence over allow rules, so these cannot be re-allowed; the cheap ones are to be narrowed under R-013 and the rest recorded as accepted costs.
+**Deny rules.** The review's lists of bypasses, gaps, inherent bypasses and false positives (R-003, R-013, R-014) are in its "Deny rules" section; their state after the fixes is in W2-3.
