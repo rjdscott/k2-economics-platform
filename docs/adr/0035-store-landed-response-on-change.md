@@ -1,7 +1,7 @@
 # 0035: Store a landed response only when it changes outside its volatile fields
 
-- Status: Proposed
-- Accepted when: the owner accepts it on its pull request
+- Status: Accepted
+- Accepted on: 2026-12-04, owner decision O46
 - Date: 2026-12-04
 - Amends: 0015, 0017, 0018
 

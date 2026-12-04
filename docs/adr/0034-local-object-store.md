@@ -1,7 +1,7 @@
 # 0034: RustFS as the local object store for compose, tests and CI
 
-- Status: Proposed
-- Accepted when: the owner accepts it on its pull request (OT8)
+- Status: Accepted
+- Accepted on: 2026-12-04, owner decision O45
 - Date: 2026-12-04
 - Amends: 0004, 0012 and 0017 (each says "MinIO locally")
 
