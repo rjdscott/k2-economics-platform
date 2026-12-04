@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: work-plan
-- Status: Draft (two wave 1 tasks still running; lead re-check of sources pending)
+- Status: Draft (all wave 1 tasks reported; spike S5 hosted-runner criterion and lead re-check of sources pending)
 - Author: lead session, from the reports of the wave 1 agents (Opus and Sonnet)
 - Links: [001-plan.md](001-plan.md), [PLAN.md](../../PLAN.md), research records listed below
 
@@ -19,8 +19,8 @@ This file is the single place that joins up what wave 1 found. Each finding live
 | M0.11 | `docs/research/20261204-sizing/001-findings.md` and `size.py` | Data is small; landing can be very large under the current capture design |
 | pre-M0.12 | `docs/research/20261204-s3-stand-in-image/001-findings.md` | MinIO is no longer maintained; SeaweedFS recommended |
 | OT1 input | `docs/research/20261204-abs-rba-licence-and-access-terms/001-findings.md` | ABS CC BY 4.0 for website material; RBA tables appear to be under Financial Data terms |
-| M0.0 | ADR 0028 (YAML library) | pending |
-| M0.17 | spike S5 (property tests on compiled dbt SQL) | pending |
+| M0.0 | `docs/adr/0028-yaml-library.md`, `docs/research/20261204-yaml-library/001-findings.md` | ruamel.yaml recommended (Proposed, owner accepts) |
+| M0.17 | `docs/spikes/20261204-s5-dbt-sql-property-tests/`, `docs/adr/0029-property-tests-compiled-temporal-sql.md`, code in `spikes/20261204-s5-dbt-sql-property-tests/` | Passes locally; hosted-runner criterion E3 runs on the wave pull request |
 
 ## How the findings touch the design
 
@@ -88,6 +88,22 @@ flowchart LR
 - Pages a person must read: the ABS "Attributing ABS material" page; RBA copyright sections 4 to 6; the F1 and F2 source rows. The record ends with a checklist per publisher.
 - Blocks only M0.9a (real fixture slices). Synthetic fixtures cover every test until then.
 
+### W1-6. YAML library: ruamel.yaml (ADR 0028, owner accepts)
+
+- Finding, from running each candidate: ruamel.yaml with its default loader is the only option that meets every driver with library defaults: YAML 1.2 scalars (PyYAML turns `NO` into `False` and `11:30` into `690`), duplicate keys as errors (PyYAML keeps the last value silently and can collapse `NO` and `no` into one key), line and column on every node for contract lint, safe loading, shipped types, no required dependencies, MIT licence.
+- Rejected: PyYAML (the behaviours above); strictyaml (last release 2023, refuses the flow style DESIGN section 5 uses); pydantic-yaml (errors carry no line or column).
+- Risks: ruamel.yaml appears to have one maintainer and its README warns that a packaging rule change may block future uploads; the pin `>=0.19.1,<0.20` covers the present.
+- Consequences for later tasks: exact decimals in contracts are written as quoted strings, because an unquoted decimal loses digits before validation sees it (`123456789012.123456` became `123456789012.12346` in the test); M0.4 adds a `Decimal` validator that rejects floats, and DESIGN section 5.3's `max_abs` example needs quoted values. M0.2a adds a ruff rule banning `import yaml`, since PyYAML arrives indirectly through pre-commit and yamllint. DESIGN section 4 gains a YAML row once the ADR is Accepted.
+
+### W1-7. Spike S5: property tests on compiled dbt SQL are fast enough locally (ADR 0029, feeds ADR 0016)
+
+- Question: can hypothesis drive the dbt-compiled temporal SQL on in-memory DuckDB against a naive Python replay fast enough to run on every pull request?
+- Result, local machine (28 logical CPUs; versions pinned in the spike lock file): 200 examples per session in 3.7 to 6.7 seconds including one dbt compile (46 to 88 examples a second); the projected full suite for invariants 1 to 5 and 8 at 100 examples per property takes 21 to 27 seconds on fast cores and 38 to 39 seconds on four slow cores, against a 60 second budget.
+- The tests have teeth: five seeded mutants of the temporal SQL (for example `system_from <= S` changed to `<`) are all killed. One mutant survived at first, which exposed a weak generator; each example now also checks "latest as served" at every recorded publish instant.
+- Method findings worth keeping: compile dbt once per session in process; send each example's queries as one `UNION ALL` statement (1.4 to 1.6 times faster); single-core speed matters far more than core count; shrinking a failing example can take about a minute, so a red run can exceed the budget.
+- Pending: exit criterion E3 (session under 60 seconds on a GitHub-hosted runner). The workflow `spikes.yml` runs on the wave 1 pull request. The timebox ends 2026-12-06; if E3 has not run by then it counts as a fail.
+- ADR 0029 (Proposed): 100 examples per property on pull requests, 1,000 nightly, mutants nightly, with a stated fallback if the hosted runner is slower. ADR 0016 stays Proposed; it also waits on spike S3.
+
 ## Findings that need no decision
 
 - Data volume is small: about 13.7 million silver rows and under 1 GB after five years (expected case). The 300 ms p95 target is not threatened by volume.
@@ -95,7 +111,7 @@ flowchart LR
 - Bronze (about 34 GB) and exports (about 31 GB) outweigh silver, because every vintage exports the whole dataset.
 - Daily RBA tables, the ledger and lineage tables produce many small files; `k2e maintain` compaction matters there.
 - pnpm 9.15 predates the `minimumReleaseAge` and `strictDepBuilds` settings the plan wanted; the CI task (M0.3.2) pins a newer pnpm or records why not.
-- ruff 0.17 formats Markdown; Markdown is excluded from `ruff format` in the root `pyproject.toml`.
+- ruff 0.17 formats Markdown; Markdown is excluded from `ruff format`, and `docs/` and `spikes/` are excluded from ruff, in the root `pyproject.toml`: records and throwaway spike code are not product code.
 
 ## Verification status
 
