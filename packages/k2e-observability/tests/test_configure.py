@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from k2e_observability import exporters
@@ -26,11 +27,16 @@ SCRIPT = """
 import structlog
 from opentelemetry import trace
 from k2e_observability import configure
+from k2e_observability.testing import assert_emits_signals
+from test_assert_emits_signals import IDS, sample_step
 
 configure()
 with structlog.contextvars.bound_contextvars(run_id="r1", dataset_id="abs.cpi", vintage_id="v1"):
     with trace.get_tracer("k2e.tests").start_as_current_span("k2e.configure_check"):
         structlog.get_logger().info("hello")
+# The helper still captures every signal once `configure` has set the global providers, as in
+# an in-process CLI test. Its captured log does not reach stdout.
+assert_emits_signals(sample_step, **IDS)
 """
 
 
@@ -63,8 +69,14 @@ def test_exporters_use_otlp_only_where_an_endpoint_is_configured(
 def test_configure_writes_json_logs_to_stdout_and_spans_to_stderr() -> None:
     env = {k: v for k, v in os.environ.items() if k not in OTLP_VARS}
     result = subprocess.run(
-        [sys.executable, "-c", SCRIPT], capture_output=True, text=True, env=env, check=True
+        [sys.executable, "-c", SCRIPT],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=Path(__file__).parent,
+        check=False,
     )
+    assert result.returncode == 0, result.stderr
 
     # stdout carries only JSON log lines, for the Collector's filelog receiver.
     [record] = [json.loads(line) for line in result.stdout.splitlines()]
