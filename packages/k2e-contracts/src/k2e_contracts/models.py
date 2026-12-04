@@ -19,6 +19,8 @@ must be source ids) belong to `k2e contracts lint` (M0.5), not here.
 
 import re
 from collections import Counter
+from collections.abc import Mapping
+from contextlib import suppress
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
@@ -33,10 +35,12 @@ from pydantic import (
     StrictBool,
     StrictInt,
     UrlConstraints,
+    ValidationError,
     ValidationInfo,
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 # Shared field types. Patterns use the default Rust regex engine, so no look-around.
 
@@ -116,6 +120,21 @@ def _month_day(value: object) -> object:
     raise ValueError(f"must be a month and day written MM-DD, such as 07-01, got {value!r}")
 
 
+_LOCAL_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(?::[0-9]{2})?")
+
+
+def _local_time(value: object) -> object:
+    """A local date and time with no offset; the entry's timezone places it (DESIGN 5.5)."""
+    if isinstance(value, datetime) and value.tzinfo is None:
+        return value
+    if isinstance(value, str) and _LOCAL_TIME.fullmatch(value):
+        with suppress(ValueError):
+            return datetime.fromisoformat(value)
+    raise ValueError(
+        f"must be a local date and time with no offset, such as 2027-01-27T11:30, got {value!r}"
+    )
+
+
 def _key_length(codes: str) -> int:
     """Codes in a key; a `.` inside a code is percent-encoded, so every `.` separates."""
     return codes.count(".") + 1
@@ -161,6 +180,9 @@ Period = Annotated[str, BeforeValidator(_period)]
 MonthDay = Annotated[str, BeforeValidator(_month_day)]
 ExactDecimal = Annotated[Decimal, BeforeValidator(_exact_decimal)]
 Threshold = Annotated[ExactDecimal, Field(ge=0)]
+LocalTime = Annotated[datetime, BeforeValidator(_local_time)]
+# The shape of an IANA zone name; whether the zone exists needs the zone database (lint).
+TimeZoneName = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_+-]*(?:/[A-Za-z0-9_+-]+)*$")]
 
 
 class _Model(BaseModel):
@@ -497,3 +519,68 @@ class Dataset(Header):
                     f"but the key has {len(structure.dimensions)} dimensions"
                 )
         return mapping
+
+
+# Calendar (DESIGN 5.5, 7.4)
+
+
+class CalendarEntry(_Model):
+    dataset_id: DatasetId
+    scheduled_at: LocalTime
+    timezone: TimeZoneName
+    note: Text | None = None
+
+
+class Calendar(Header):
+    """Scheduled release times for one source's datasets; one file per source.
+
+    Invariants: every entry names a dataset of this source (`{id}.{name}`) and no entry is
+    listed twice. Lint (M0.5) checks what needs other contracts or the zone database: the id
+    is a source id, each dataset is declared, each timezone is a real IANA zone.
+    """
+
+    kind: Literal["Calendar"]
+    id: SourceId
+    entries: list[CalendarEntry]
+
+    @field_validator("entries")
+    @classmethod
+    def _entries_of_this_source(
+        cls, entries: list[CalendarEntry], info: ValidationInfo
+    ) -> list[CalendarEntry]:
+        source = info.data.get("id")
+        for entry in entries:
+            if source is not None and not entry.dataset_id.startswith(f"{source}."):
+                raise ValueError(
+                    f"{entry.dataset_id!r} must be a dataset of {source!r}, '{source}.*'"
+                )
+        listed = [(entry.dataset_id, entry.scheduled_at, entry.timezone) for entry in entries]
+        if len(set(listed)) != len(listed):
+            raise ValueError("an entry is listed twice")
+        return entries
+
+
+# Kind registry. M0.4b adds Product and Codelist.
+
+Contract = Source | Dataset | Calendar
+KINDS: dict[str, type[Contract]] = {"Source": Source, "Dataset": Dataset, "Calendar": Calendar}
+
+
+def validate_contract(data: object) -> Contract:
+    """Validate loaded contract data as the model its `kind` names. Pure.
+
+    Raises `ValidationError`, located at `kind` when the kind is missing or unknown.
+    """
+    kind = data.get("kind") if isinstance(data, Mapping) else None
+    model = KINDS.get(kind) if isinstance(kind, str) else None
+    if model is None:
+        mapping = isinstance(data, Mapping)
+        message = (
+            "must be one of {kinds}" if mapping else "must be a mapping with a kind, one of {kinds}"
+        )
+        error = PydanticCustomError("contract_kind", message, {"kinds": ", ".join(KINDS)})
+        loc: tuple[str, ...] = ("kind",) if mapping else ()
+        raise ValidationError.from_exception_data(
+            "Contract", [{"type": error, "loc": loc, "input": data}]
+        )
+    return model.model_validate(data)
