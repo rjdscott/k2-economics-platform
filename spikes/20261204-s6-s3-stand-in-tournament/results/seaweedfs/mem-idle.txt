@@ -1,0 +1,3 @@
+s6-seaweedfs-lakekeeper-1 29.98MiB / 39.16GiB
+s6-seaweedfs-postgres-1 51.58MiB / 39.16GiB
+s6-seaweedfs-store-1 110.4MiB / 39.16GiB

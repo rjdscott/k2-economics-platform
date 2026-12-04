@@ -1,0 +1,10 @@
+{
+ "candidate": "silo",
+ "seconds": [
+  1.28,
+  1.38,
+  0.84
+ ],
+ "median": 1.28,
+ "gate_G5_under_60s": true
+}

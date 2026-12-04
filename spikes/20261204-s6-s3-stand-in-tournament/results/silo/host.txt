@@ -1,0 +1,4 @@
+cpu: Intel(R) Core(TM) i7-14700K x 28
+memory_gib: 62.6
+docker: 29.1.3 cgroup v2; engine Docker Desktop, 28 CPUs, 42051203072 bytes
+rootless: no

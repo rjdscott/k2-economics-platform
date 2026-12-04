@@ -1,0 +1,3 @@
+PID                 UID                 COMMAND
+52917               1000                /usr/local/bin/versitygw --port :7070 --health /health posix --versioning-dir /data/versions /data/gw
+config_user=1000:1000

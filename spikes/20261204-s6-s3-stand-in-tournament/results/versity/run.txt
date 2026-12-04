@@ -1,0 +1,35 @@
+versions {"python": "3.12.12", "pyiceberg": "0.12.0", "pyarrow": "26.0.1", "duckdb": "2.0.1", "boto3": "1.43.117", "botocore": "1.43.117", "botocore_request_checksum_calculation": "when_supported", "botocore_response_checksum_validation": "when_supported", "duckdb_iceberg": "f979b5b28a"}
+PASS T3 [G6] bootstrap HTTP 204; warehouse s6-static 201 and listed (0.03 s)
+PASS T4 [G6] 3 appends; largest data file 24.3 MiB; FileIO PyArrowFileIO (0.67 s)
+PASS T5 [G7] 5 small rows and 2000000 BIG rows at the current snapshot; 3 rows at snapshot 8986055263449864406 (0.10 s)
+PASS T6 [INFO] branch audit, append, main unchanged, ancestry checked, set_current_snapshot(ref_name='audit'), DuckDB reads 7 small rows (0.18 s)
+PASS T7.plain [G8] 404 before; 200; 412 PreconditionFailed; first bytes kept (0.01 s)
+PASS T7.versioned [G8] 404 before; 200; 412 PreconditionFailed; first bytes kept (0.01 s)
+PASS T7.locked [scored] 404 before; 200; 412 PreconditionFailed; first bytes kept (0.01 s)
+PASS T7.complete-multipart [scored] refused with 412 PreconditionFailed (0.01 s)
+PASS T8 [G9] 3 parts, 21 MiB, byte-identical; ETag "3af092e0f0d1852608263f5d49f45a19-3" (0.12 s)
+PASS T9 [G12] enabled; 2 versions; get by id; delete marker; marker removed restores v2 (0.01 s)
+PASS T9.marker-listed [scored] ListObjectVersions reports the delete marker (0.00 s)
+PASS T9.put-over-marker [scored] If-None-Match put over a delete marker succeeds, as on AWS (0.00 s)
+PASS T10.config [scored] bucket with Object Lock; default GOVERNANCE 1 day read back (0.00 s)
+PASS T10.put-retention [scored] put with the default checksum; retention GOVERNANCE until 2026-12-05 05:06:52.392000+00:00 (0.00 s)
+PASS T10.no-checksum [scored] no Content-MD5 or checksum header sent (hook); refused as on AWS: ClientError HTTP 400 InvalidRequest: Content-MD5 OR x-amz-checksum- HTTP header is required for Put Object requests with Object Lock parameters (0.00 s)
+PASS T10.delete-refused [scored] refused: ClientError HTTP 403 AccessDenied: Access Denied because object protected by object lock. (0.00 s)
+PASS T10.bypass [scored] deleted with BypassGovernanceRetention (0.00 s)
+INFO T11.vended.warehouse [INFO] RuntimeError: warehouse s6-vended: HTTP 412: {"error":{"message":"Storage validation failed [vended-credentials-issued]: Failed to create short-term credential: STS request failed: HTTP 405","type":"ShortTermCredentialError","code":412,"stack":["STS request ID: F9MAFYTMQGPBCRM9","Error ID: 01a23f72-b773-7248-8cf8-fee99687bc02"]}} (0.01 s)
+INFO T11.vended.pyiceberg [INFO] RESTError: NoSuchWarehouseException: A warehouse 's6-vended' does not exist (0.00 s)
+INFO T11.vended.duckdb [INFO] Error: Request to 'http://lakekeeper:8181/catalog/v1/config?warehouse=s6-vended' returned a non-200 status code (NotFound_404), with reason: Not Found (0.05 s)
+PASS T11.signing.warehouse [INFO] 201 and listed (0.01 s)
+PASS T11.signing.pyiceberg [INFO] create and append with FsspecFileIO (0.32 s)
+INFO T11.signing.duckdb [INFO] HTTPException: HTTP Error: HTTP GET error reading 's3://s6-warehouse/s6-signing/01a23f72-b7b6-7247-8a0a-d33313c74da7/metadata/snap-7140935100338107957-0-ced8454f-6834-4de1-a1a8-5145dd61d487.avro' (HTTP 403 Forbidden)
+
+AccessDenied: Access Denied.
+
+Authentication Failure - this is usually caused by invalid or missing credentials.
+* No credentials are provided.
+* See https://duckdb.org/docs/stable/extensions/httpfs/s3api.html (0.07 s)
+PASS T11 [G10] modes {"vended": "fails", "signing": "fails", "static": "works"} (0.00 s)
+PASS T12 [G13] 40.4 MiB written by DuckDB; glob read-back equal; PyArrow reads 2500000 rows (0.23 s)
+PASS T13 [G14 G15] 1050 keys in 2 pages; delete_object 1; delete_objects 500; 549 left (1.66 s)
+run_py_sha256=0481bb1f41cc367aefbaae1c705ddec88d16a1d2084fd1de0bb5d57ef537ccb4
+gate_failures=[]

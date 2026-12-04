@@ -1,0 +1,3 @@
+PID                 UID                 COMMAND
+74798               1000                /usr/bin/silo server /data
+config_user=1000:1000

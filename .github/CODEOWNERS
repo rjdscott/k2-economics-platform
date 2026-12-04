@@ -1,0 +1,12 @@
+# The repository owner reviews every path; named paths are the sensitive ones (ADR 0022).
+* @rjdscott
+/contracts/ @rjdscott
+/transforms/macros/temporal/ @rjdscott
+/infra/ @rjdscott
+/.github/ @rjdscott
+/docs/adr/ @rjdscott
+# The enforcement files stay owned if `*` is ever narrowed (review R-014).
+/.claude/ @rjdscott
+/Makefile @rjdscott
+/.pre-commit-config.yaml @rjdscott
+/ops/scripts/ @rjdscott

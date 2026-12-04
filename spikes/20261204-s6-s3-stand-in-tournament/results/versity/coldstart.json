@@ -1,0 +1,10 @@
+{
+ "candidate": "versity",
+ "seconds": [
+  1.36,
+  1.94,
+  1.69
+ ],
+ "median": 1.69,
+ "gate_G5_under_60s": true
+}

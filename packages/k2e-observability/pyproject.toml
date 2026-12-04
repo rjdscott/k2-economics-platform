@@ -1,0 +1,22 @@
+[project]
+name = "k2e-observability"
+version = "0.1.0"
+description = "K2 Economics Platform telemetry baseline and assert_emits_signals"
+requires-python = ">=3.12"
+# ADRs 0009 and 0024: structlog JSON logs, the OpenTelemetry SDK, and OTLP push of traces
+# and metrics when an endpoint is configured. The OpenTelemetry packages release in lockstep.
+dependencies = [
+    "structlog>=26.1.0,<27",
+    "opentelemetry-api>=1.45.3,<1.46",
+    "opentelemetry-sdk>=1.45.3,<1.46",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.3,<1.46",
+    # assert_emits_signals redirects k2e_lineage's file transport to a temporary file.
+    "k2e-lineage",
+]
+
+[tool.uv.sources]
+k2e-lineage = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.9.25,<0.10"]
+build-backend = "uv_build"

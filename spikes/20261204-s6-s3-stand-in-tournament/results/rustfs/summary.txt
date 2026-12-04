@@ -1,0 +1,14 @@
+PASS T14 [G5] median 1.33 s
+PASS T1 [G5] stack healthy in 5.1 s
+PASS T1.pinned every image pinned by digest
+PASS T2.store [G4] no uid 0 process; uids 10001
+PASS T2.lakekeeper [G4] no uid 0 process; uids 65532
+PASS T2.postgres [G4] no uid 0 process; uids 999
+PASS T2.platforms [G3] rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c lists linux/amd64 and linux/arm64
+PASS T2.rootless Docker is not rootless
+INFO T15.idle s6-rustfs-store-1 35.91MiB / 39.16GiB
+INFO run.py wall 7.7 s
+PASS T15 [G16] store peak 99 MiB over 13 samples; stack peak at most 223 MiB (sum of service peaks); image 133 MiB uncompressed (host platform)
+PASS T16.recreated every container id changed
+PASS T16.volume named volume s6-rustfs_store at /data
+DONE rustfs gate_failures=0

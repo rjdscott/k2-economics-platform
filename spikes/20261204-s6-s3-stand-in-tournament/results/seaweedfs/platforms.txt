@@ -1,0 +1,70 @@
+Name:      docker.io/chrislusf/seaweedfs@sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+MediaType: application/vnd.oci.image.index.v1+json
+Digest:    sha256:01e431db4f26c46be5c9a038e52931e7a067066b4d1fa3cbf08f720481f8466d
+           
+Manifests: 
+  Name:        docker.io/chrislusf/seaweedfs@sha256:0d48da8af95e2ce80422102a17c7dada7b4b8afdec7458ed0a792846c3bb460d
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/amd64
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:e8b1918f6efed8ef009504ac52859fce4fc258e54d32759c520031932f80e9de
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:0d48da8af95e2ce80422102a17c7dada7b4b8afdec7458ed0a792846c3bb460d
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:5e41bb5fbc6cfedd5a0a1536470ef005df6d2ffbc7fcccba02469f2df6d9edfd
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm64
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:e8a36d016381a3bb2cb5b862c8ebb3c7f6b1a1ac2a2c29dfecee20f92137a821
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:5e41bb5fbc6cfedd5a0a1536470ef005df6d2ffbc7fcccba02469f2df6d9edfd
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:45fe0c400d0372f6416b051bcccd1c2487b61f665c700f21955e4db82a430525
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/ppc64le
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:d9de97110596cdaf5c4b9ec9de19f4e119d9f81a97897ed052586c93a39c83f7
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.type:   attestation-manifest
+    vnd.docker.reference.digest: sha256:45fe0c400d0372f6416b051bcccd1c2487b61f665c700f21955e4db82a430525
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:1f7e46974cdbcda1c38afb47ebe5eba90ae981f72fc1e5430770c3cca7b3c2fd
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/arm/v7
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:921400f55a6b102603d638343808cec5eba65ac154e4a931fb6167e542c88bca
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:1f7e46974cdbcda1c38afb47ebe5eba90ae981f72fc1e5430770c3cca7b3c2fd
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:80a24dcf8d889292884efb4839b74a77955128814fa71b2f93820c9434ac67fe
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/s390x
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:fd3971157e7cc33f91bfbb53f909d5bea3d58809126758a1af730bf4e92f1c8d
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:80a24dcf8d889292884efb4839b74a77955128814fa71b2f93820c9434ac67fe
+    vnd.docker.reference.type:   attestation-manifest
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:00a766277e2651040fdc334bfa54a7a3cd6eacd1f50ceae56d75b4ed39c3c3c1
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    linux/386
+               
+  Name:        docker.io/chrislusf/seaweedfs@sha256:4d8043fd149d0fa12b5efaeabeeab3d4a8a6b50d4afa377bec914498fe9d02ed
+  MediaType:   application/vnd.oci.image.manifest.v1+json
+  Platform:    unknown/unknown
+  Annotations: 
+    vnd.docker.reference.digest: sha256:00a766277e2651040fdc334bfa54a7a3cd6eacd1f50ceae56d75b4ed39c3c3c1
+    vnd.docker.reference.type:   attestation-manifest

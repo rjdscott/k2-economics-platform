@@ -1,0 +1,10 @@
+{
+ "candidate": "rustfs",
+ "seconds": [
+  1.2,
+  1.33,
+  1.42
+ ],
+ "median": 1.33,
+ "gate_G5_under_60s": true
+}

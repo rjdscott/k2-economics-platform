@@ -15,3 +15,4 @@ Throwaway code for timeboxed experiments. Each spike's question, exit criteria a
 | Directory | Spike | Record |
 |---|---|---|
 | [20261204-s5-dbt-sql-property-tests](20261204-s5-dbt-sql-property-tests/) | S5, property-testing compiled dbt SQL | [docs/spikes/20261204-s5-dbt-sql-property-tests](../docs/spikes/20261204-s5-dbt-sql-property-tests/) |
+| [20261204-s6-s3-stand-in-tournament](20261204-s6-s3-stand-in-tournament/) | S6, local S3 stand-in tournament | [docs/spikes/20261204-s6-s3-stand-in-tournament](../docs/spikes/20261204-s6-s3-stand-in-tournament/) |

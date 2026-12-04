@@ -1,0 +1,7 @@
+*.md
+uv.lock
+pnpm-lock.yaml
+# Throwaway spike code and its recorded results are kept as written.
+spikes/
+# Copied verbatim from DESIGN.md section 5; a test compares them byte for byte.
+packages/k2e-contracts/tests/examples/

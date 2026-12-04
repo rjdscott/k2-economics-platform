@@ -1,0 +1,3 @@
+PID                 UID                 COMMAND
+67817               65532               /home/nonroot/lakekeeper serve
+config_user=65532:65532

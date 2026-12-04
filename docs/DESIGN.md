@@ -241,7 +241,7 @@ Versions were checked on 4 December 2026 and are re-verified in the spikes. ADR 
 | Table format | Apache Iceberg | Format v2 | 0004 | |
 | Table catalog | Lakekeeper (Iceberg REST) | 0.15.x | 0004 | Apache-2.0, pre-1.0, needs Postgres 15+. Ref operations through its REST API unconfirmed (spike S2) |
 | Storage model | Append-only rows, derived intervals, publish ledger; one table per dataset and product behind views | | 0005, 0013, 0014 | |
-| Iceberg writer | PyIceberg and Arrow, sole writer | 0.12.0 | 0016 | Branch writes and `fast_forward_branch`; no cherry-pick; cannot read equality deletes, so no writer produces them |
+| Iceberg writer | PyIceberg and Arrow, sole writer | 0.12.0 | 0016 | Branch writes; no `fast_forward_branch` in 0.12.0, so `main` moves with `manage_snapshots().set_current_snapshot(ref_name=...)` after an ancestry check (spike S6; S2 decides the method); no cherry-pick; cannot read equality deletes, so no writer produces them |
 | Query engine | DuckDB with the iceberg extension | 2.0.x | 0004 | Extension labelled experimental. Reads a REST catalog and time travels by snapshot id. Reading a named branch unconfirmed, so audits read by snapshot id |
 | Transforms | dbt Core with dbt-duckdb | 1.11 (dbt v1) | 0016 | Cannot write Iceberg through a REST catalog, so dbt stages Parquet and `k2e publish` commits (spike S3) |
 | Validation | Pydantic v2 (contracts), pandera (bronze) | pandera 0.36 | 0006, 0008 | pandera validates PyArrow tables natively, with no coercion |
@@ -313,6 +313,8 @@ politeness:
   max_retries: 4
 ```
 
+Text fields such as `title`, `attribution` and `evidence` must contain a non-space character, so blank `evidence` confirms neither a licence nor access terms.
+
 ### 5.3 Example: dataset contract (illustrative; codes confirmed against the ABS structure in M2)
 
 ```yaml
@@ -365,7 +367,7 @@ quality:                            # standard checks are always generated (sect
     - codes_in_codelist: [TSEST, REGION, FREQ, OBS_STATUS]
   warning:
     - row_count_change: {max_pct: 20}
-    - revision_magnitude: {max_abs: {percent: 0.5, index: 1.0}}  # absolute units per conformed unit
+    - revision_magnitude: {max_abs: {percent: "0.5", index: "1.0"}}  # absolute units per conformed unit
     - series_discontinued: {}       # evaluated on full payloads only
 
 sla:
@@ -376,6 +378,8 @@ serving:
   public: true                      # allowed: Source licence confirmed, third_party_content false
   featured_series: [headline_yoy, trimmed_mean_yoy]
 ```
+
+Exact decimals in contracts, such as the `max_abs` thresholds above, are written as quoted strings: an unquoted YAML decimal loads as a binary float and can lose digits before validation, so the contract models reject a float (ADR 0028).
 
 A dataset with an incremental fetch declares `completeness: partial` and:
 
@@ -1406,13 +1410,13 @@ Astro static pages generated from the compiled catalog JSON, with React islands 
 
 ### 11.1 Baseline and signals
 
-The baseline arrives in M0, before any pipeline step: `structlog` with bound context, the OpenTelemetry SDK, and the OpenLineage client with file transport. The test helper `assert_emits_signals` in `k2e-observability` asserts that a step emits all four signals (log, metric, trace, lineage event). Backends, dashboards and alerts arrive in M7.
+The baseline arrives in M0, before any pipeline step: `structlog` with bound context, the OpenTelemetry SDK, and the OpenLineage event model with a file writer (`k2e_lineage.emit`, below). The test helper `assert_emits_signals` in `k2e-observability` asserts that a step emits all four signals (log, metric, trace, lineage event). Backends, dashboards and alerts arrive in M7.
 
 - **Logs:** structlog JSON to stdout, always with `run_id`, `dataset_id`, `vintage_id` and `trace_id`. The OTel Collector reads them with its file log receiver; Python does not export logs over OTLP, because the Python OTel logs SDK is still Development status (ADR 0024).
 - **Traces:** OpenTelemetry spans from the Airflow task or CLI command through fetch, parse, stage, check and publish.
-- **Metrics:** pushed through OTLP to the OTel collector, which exposes them to Prometheus. Labels on `k2e_*` metrics are limited to `dataset_id`, `source`, `stage` and `severity`. `run_id` and `vintage_id` go on logs, traces and lineage only. Named exception (ADR 0024): metrics from OpenTelemetry instrumentation keep their semantic-convention attributes, such as `http.route`, `http.request.method` and `http.response.status_code` on `http.server.request.duration`. Airflow metrics come from Airflow's own OTel exporter (`research/20261204-platform-engineering-best-practices#G-27`).
+- **Metrics:** pushed through OTLP to the OTel collector, which exposes them to Prometheus. Labels on `k2e_*` metrics are limited to `dataset_id`, `source`, `stage` and `severity`. `run_id` and `vintage_id` go on logs, traces and lineage only. Named exception (ADR 0024): metrics from OpenTelemetry instrumentation keep their semantic-convention attributes, such as `http.route`, `http.request.method` and `http.response.status_code` on `http.server.request.duration`. Airflow metrics come from Airflow's own OTel exporter (`research/20261204-platform-engineering-best-practices#G-27`). `assert_emits_signals` exempts a metric only when its meter's scope is named `opentelemetry.instrumentation.*`; every other metric a step records must be named `k2e_*`, so the label rule applies to it.
 - **Custom lineage facets** are named `k2e_*` and carry an immutable `_schemaURL` pinned to a git tag.
-- **Lineage:** OpenLineage events from every step, written to a local file by default and sent to Marquez when `up-obs` runs.
+- **Lineage:** OpenLineage events from every step, written to a local file. Marquez arrives as an optional sink with the `up-obs` profile in M7 (PLAN M7.5); nothing sends events to it before then, and how the `k2e` events reach it is decided in the ADR 0009 amendment, before M7. `k2e_lineage.emit` writes each event's JSON line itself, using the library's event model and serialiser, to the file named by `K2E_LINEAGE_FILE` (default `build/openlineage/events.jsonl`). It does not use the OpenLineage client, so it reads no `openlineage.yml` or `OPENLINEAGE_*` variable, and it has no off switch.
 
 The signal flow, with the backends of the `up-obs` profile:
 
@@ -1431,8 +1435,8 @@ flowchart LR
   GRAF["Grafana dashboards"]
   HOOK["Local alert webhook"]
   OL["OpenLineage events"]
-  OLFILE["Local file, default"]
-  MARQ["Marquez, optional sink"]
+  OLFILE["Local file, default<br/>K2E_LINEAGE_FILE"]
+  MARQ["Marquez, optional sink, from M7"]
   CLI --> STDOUT
   APIS --> STDOUT
   STDOUT -->|"filelog receiver"| COL
@@ -1448,7 +1452,7 @@ flowchart LR
   AFM -->|"OpenLineage provider"| OL
   DBTE --> OL
   OL --> OLFILE
-  OL -.->|"when up-obs runs"| MARQ
+  OL -.->|"from M7, route decided by then"| MARQ
 ```
 
 | Plane | Metrics |
@@ -1626,7 +1630,7 @@ k2-economics-platform/
 | End-to-end | `make e2e` | Fixtures in, as-of answer out, catalog builds, without Airflow |
 | Benchmark | `make bench` | API latency SLI |
 
-Tests never hit the network; the one exception is `make test-private`, which reads the landing bucket and never calls a publisher. TDD is the default. Coverage floor: 85% of lines across `packages/` and `services/`, enforced in CI.
+Tests never hit the network; the one exception is `make test-private`, which reads the landing bucket and never calls a publisher. The hook tests (`tests/hooks`) run each pre-commit hook against a seeded violation in a scratch repository, using the hook environments that `make bootstrap` installs; on a cold hook cache they skip and never fetch. `make bootstrap` installs both the `pre-commit` and the `commit-msg` hook types. TDD is the default. Coverage floor: 85% of lines across `packages/` and `services/`, enforced in CI.
 
 ### 12.4 CI (GitHub Actions)
 
@@ -1677,7 +1681,7 @@ flowchart LR
   RP --> REL
 ```
 
-**Review enforcement (ADR 0022).** After the root commit of the documents (owner decision O16), every change reaches `main` through a feature branch and a pull request. Agents create feature branches, commit, push branches and open PRs; the owner reviews and merges every PR; agents never merge, never push to `main`, and never change repository settings or visibility (O17). A ruleset on `main`, applied by the owner from M0, requires the CI checks above and blocks force pushes, deletion and non-linear history. `.github/CODEOWNERS` assigns the owner to every path and names `contracts/`, `transforms/macros/temporal/`, `infra/`, `.github/` and `docs/adr/` explicitly. The PR template carries the definition of done from CLAUDE.md. `.claude/settings.json` deny rules stay as defence in depth: pushing to `main`, merging PRs, `git push --force`, `terraform apply`, AWS write commands, repository settings and visibility changes, and writes under `build/` (`research/20261204-platform-engineering-best-practices#G-02`).
+**Review enforcement (ADR 0022).** After the root commit of the documents (owner decision O16), every change reaches `main` through a feature branch and a pull request. Agents create feature branches, commit, push branches and open PRs; the owner reviews and merges every PR; agents never merge, never push to `main`, and never change repository settings or visibility (O17). A ruleset on `main`, applied by the owner from M0, requires the CI checks above and blocks force pushes, deletion and non-linear history. `.github/CODEOWNERS` assigns the owner to every path and names nine explicitly: `contracts/`, `transforms/macros/temporal/`, `infra/`, `.github/` and `docs/adr/`, and the enforcement files `.claude/`, `Makefile`, `.pre-commit-config.yaml` and `ops/scripts/`. The PR template carries the definition of done from CLAUDE.md. `.claude/settings.json` deny rules stay as defence in depth: pushing to `main`, force pushes and remote branch deletion, merging PRs, GitHub API writes, `git config` and remote changes, `terraform` and `tofu` `apply` and `destroy`, every `aws` command, reads included (the scope of that rule is pending the owner's confirmation, owner decision 3 in the M0 wave 2 findings), `gh secret`, `gh variable` and `gh workflow` commands (`gh run rerun` is not covered, owner decision 3), repository settings and visibility changes, and edits under `build/` (`research/20261204-platform-engineering-best-practices#G-02`).
 
 - **Target state.** Agents commit and push as a bot identity, because GitHub does not let authors approve their own PRs. The ruleset also requires one CODEOWNERS approval and an approval from someone other than the last pusher, so the owner's approval is a server-side merge condition. A bot-authored PR with an owner approval counts as reviewed for Scorecard.
 - **Interim state (owner decision O19).** The bot identity does not exist yet, so agents push as the owner's account, and the ruleset's two approval rules stay off, because the owner could not approve a PR the owner's account authored. Every other ruleset rule applies from M0. Until the bot exists, the controls are the owner merging every PR, the required checks and the deny rules; `make repo-check` expects the approval rules off. Creating the bot (a GitHub App is recommended) and turning required approval on is a done-criterion of M11 at the latest (PLAN M11.6, open item 9).
@@ -1726,7 +1730,7 @@ flowchart TB
 | Ask before: tri-temporal schema or an invariant | CODEOWNERS on `contracts/` and `transforms/macros/temporal/`; property tests |
 | Ask before: major contract or API change | Contract diff semver (step 4) and oasdiff (step 5) fail on an undeclared break; owner approval through the ruleset |
 | Ask before: compose infrastructure components | Review only (owner approval through the ruleset) |
-| Ask before: AWS resources or cost | Deny rules on `terraform apply` and AWS write commands; CODEOWNERS on `infra/`; plan on PR (step 13) |
+| Ask before: AWS resources or cost | Deny rules on `terraform` and `tofu` `apply` and `destroy`, and on every `aws` command (scope pending owner confirmation); CODEOWNERS on `infra/`; plan on PR (step 13) |
 | Owner only: repository settings and visibility | Deny rules; `make repo-check` verifies the settings read-only against the owner checklist (PLAN M0.3c) |
 
 ### 12.5 Supply chain and security
@@ -1748,6 +1752,23 @@ flowchart TB
   - **Synthetic fixtures.** For every other publisher the repository holds synthetic fixtures: hand-made files with the publisher's real structure and made-up values. They are structurally faithful: built from the publisher's published documentation of the format and, for SDMX, from the SDMX standard itself, which the sidecar names; not from a fetched structure message unless that publisher's licence permits redistribution. Their sidecar carries `synthetic: true`. The publisher's real payloads live only in the S3 landing bucket.
   - **Real-payload tests.** Every adapter has at least one test against real payloads that runs in `make test-private`, which reads the landing bucket with the owner's read-only credentials and never runs in CI on pull requests. The owner runs it at the gates that name it, and the gate record keeps its output.
   - **For both.** Each `tests/fixtures/golden/{source}/` has an `ATTRIBUTION.md` (for synthetic fixtures it names the structure they follow and says the values are made up); RBA fixtures carry the attribution and no-endorsement notice (section 15); tables with third-party content are not committed. Fixtures are trimmed to small slices, with no file over 1 MB unless its sidecar records why. `test_fixture_hygiene` enforces all of these. M11 re-checks every fixture once more.
+  - **Recorder.** `k2e fixtures record` fails closed until M0.8b adds the `Source` precondition: it sends no request and writes nothing. Once enabled, it takes only an `https` URL with no userinfo and no query parameter whose name looks like a credential (`key`, `token`, `secret`, `sig`, `pass`, `auth`, `credential`, `session`, `cookie`). It follows a redirect only to `https` on the same host and records the final URL as `request.final_url`. It records a 200 response only. It keeps the allowlisted headers `cache-control`, `content-encoding`, `content-language`, `content-length`, `content-type`, `date`, `etag`, `expires` and `last-modified`, each with one single-line value; a repeated or folded one is refused. A row-filter trim copies whole records of the publisher's bytes, so line endings, quoting and a BOM are kept, and drops `content-length`, which gives the untrimmed size. The recorder currently reads 1 MB as 1,000,000 bytes, pending the owner's confirmation. The payload and its sidecar `<name>.sidecar.json` are created together and exclusively, inside the golden root and through no symlink, or neither is (containment is checked again at write time without following a symlink; a name that differs only by case from a file in its directory, ends in `.sidecar.json` in any case, or ends with a dot is refused). The sidecar holds `source`, `synthetic`, `request` (`method`, `url`, `user_agent`, and `final_url` after a redirect), `response_headers`, `trim` (`request_params`, `csv_row_filter` with `equals` and `header_row`, or `method: none`), `sha256`, `size_bytes`, `recorded_at` and, when given, `size_reason`.
+
+```mermaid
+flowchart LR
+  CMD["k2e fixtures record"] --> PRE{"Source precondition, M0.8b"}
+  PRE -->|"not yet"| NOREQ["Refused, no request sent"]
+  PRE -->|"met"| URL{"https, no credentials"}
+  URL -->|"no"| NOREQ
+  URL -->|"yes"| GET["GET, redirect only to https on the same host"]
+  GET --> OK{"Status 200"}
+  OK -->|"no"| REF["Refused, nothing written"]
+  OK -->|"yes"| HDR["Headers kept from the allowlist, single-valued"]
+  HDR --> TRIM["Row-filter trim, if given, copies whole records and drops content-length"]
+  TRIM --> SIZE{"Over 1,000,000 bytes without size_reason"}
+  SIZE -->|"yes"| REF
+  SIZE -->|"no"| WRITE["Payload and sidecar created together"]
+```
 
 ### 12.6 Documentation and practices
 

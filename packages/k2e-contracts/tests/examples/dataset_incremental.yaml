@@ -1,0 +1,4 @@
+  incremental:
+    mode: updated_after             # SDMX updatedAfter
+    overlap: PT24H
+    full_fetch_every: P7D

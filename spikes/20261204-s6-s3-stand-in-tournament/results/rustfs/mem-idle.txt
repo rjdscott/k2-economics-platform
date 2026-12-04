@@ -1,0 +1,3 @@
+s6-rustfs-lakekeeper-1 26.99MiB / 39.16GiB
+s6-rustfs-postgres-1 52.12MiB / 39.16GiB
+s6-rustfs-store-1 35.91MiB / 39.16GiB
