@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from .conftest import needs_hook_cache, run
+from .conftest import ROOT, needs_hook_cache, run
 
 pytestmark = needs_hook_cache
 
@@ -62,6 +62,24 @@ def test_hook_fails_on_seeded_violation(scratch: Path, hook: str) -> None:
 def test_hook_passes_on_clean_input(scratch: Path, hook: str) -> None:
     name, _, clean, _ = FILE_CASES[hook]
     assert run_hook(scratch, hook, name, clean).returncode == 0
+
+
+@pytest.mark.xfail(strict=True, reason="review R-001, fixed in the next commit")
+def test_bootstrap_installs_both_hook_types(scratch: Path) -> None:
+    # Review R-001: run the hook-install line of `make bootstrap` in the scratch repository.
+    recipe = run(["make", "-n", "--no-print-directory", "-C", str(ROOT), "bootstrap"], scratch)
+    [line] = [ln for ln in recipe.stdout.splitlines() if "pre-commit install" in ln]
+    assert run(["sh", "-c", line], scratch).returncode == 0
+    hooks = scratch / ".git" / "hooks"
+    assert (hooks / "pre-commit").is_file()
+    assert (hooks / "commit-msg").is_file()
+
+
+def test_actionlint_refuses_untrusted_input_in_run(scratch: Path) -> None:
+    # Review R-002: a pull request title reaches a `run:` script only through `env:`.
+    bad = WORKFLOW.replace("echo hi", 'echo "${{ github.event.pull_request.title }}"')
+    r = run_hook(scratch, "actionlint", ".github/workflows/a.yml", bad)
+    assert r.returncode != 0 and "potentially untrusted" in r.stdout
 
 
 def run_commit_msg(scratch: Path, message: str) -> subprocess.CompletedProcess[str]:
