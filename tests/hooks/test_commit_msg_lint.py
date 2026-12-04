@@ -86,6 +86,26 @@ def test_git_generated_subjects_pass_locally_not_as_titles(tmp_path: Path) -> No
         assert lint(str(msg)).returncode != 0, subject
 
 
+def test_reapply_subject_passes_locally_not_as_a_title(tmp_path: Path) -> None:
+    # Review R-028 (R-012 note): git 2.43 names a revert of a revert `Reapply "..."`.
+    msg = tmp_path / "MSG"
+    subject = 'Reapply "feat(core): add a thing"'
+    msg.write_text(subject + "\n")
+    assert lint(str(msg)).returncode == 0
+    assert lint("--title", subject).returncode != 0
+    msg.write_text('Reapply "not conventional"\n')
+    assert lint(str(msg)).returncode != 0
+
+
+def test_message_file_skipped_while_a_merge_is_in_progress(tmp_path: Path) -> None:
+    # Review R-028: git writes MERGE_HEAD beside the message file during `git merge`.
+    msg = tmp_path / "MERGE_MSG"
+    msg.write_text("Merge branch 'main' into feat/x\n")
+    assert lint(str(msg)).returncode != 0
+    (tmp_path / "MERGE_HEAD").write_text("0" * 40 + "\n")
+    assert lint(str(msg)).returncode == 0
+
+
 # Titles written by fork authors (review R-002). None is a valid title, so make stops there.
 HOSTILE_TITLES = [
     'x"; touch {canary}; "',  # closes the recipe's double quotes

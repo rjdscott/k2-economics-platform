@@ -64,14 +64,46 @@ def test_hook_passes_on_clean_input(scratch: Path, hook: str) -> None:
     assert run_hook(scratch, hook, name, clean).returncode == 0
 
 
-def test_bootstrap_installs_both_hook_types(scratch: Path) -> None:
-    # Review R-001: run the hook-install line of `make bootstrap` in the scratch repository.
+def install_hooks(scratch: Path) -> None:
+    """Run the hook-install line of `make bootstrap` in the scratch repository."""
     recipe = run(["make", "-n", "--no-print-directory", "-C", str(ROOT), "bootstrap"], scratch)
     [line] = [ln for ln in recipe.stdout.splitlines() if "pre-commit install" in ln]
     assert run(["sh", "-c", line], scratch).returncode == 0
+
+
+def test_bootstrap_installs_both_hook_types(scratch: Path) -> None:
+    # Review R-001.
+    install_hooks(scratch)
     hooks = scratch / ".git" / "hooks"
     assert (hooks / "pre-commit").is_file()
     assert (hooks / "commit-msg").is_file()
+
+
+def git(scratch: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    r = run(["git", *args], scratch)
+    print(r.stdout, r.stderr)
+    return r
+
+
+def test_merge_keeps_gits_message_through_the_installed_hooks(scratch: Path) -> None:
+    # Review R-028: `git merge main` (rule 14, O30) and `git pull` keep git's own message.
+    install_hooks(scratch)
+    assert git(scratch, "add", "-A").returncode == 0
+    assert git(scratch, "commit", "-q", "--no-verify", "-m", "chore: base").returncode == 0
+    base = git(scratch, "branch", "--show-current").stdout.strip()
+    assert git(scratch, "switch", "-q", "-c", "topic").returncode == 0
+    for branch in ("topic", base):
+        assert git(scratch, "switch", "-q", branch).returncode == 0
+        (scratch / f"{branch}.txt").write_text(f"{branch}\n")
+        assert git(scratch, "add", f"{branch}.txt").returncode == 0
+        assert git(scratch, "commit", "-q", "-m", f"docs: add {branch}.txt").returncode == 0
+    assert git(scratch, "merge", "--no-ff", "--no-edit", "topic").returncode == 0
+    assert len(git(scratch, "rev-parse", "HEAD^@").stdout.split()) == 2
+    # The hook still refuses a bad message on an ordinary commit.
+    (scratch / "c.txt").write_text("c\n")
+    assert git(scratch, "add", "c.txt").returncode == 0
+    r = git(scratch, "commit", "-q", "-m", "updated stuff")
+    assert r.returncode != 0 and "not a Conventional Commit" in r.stdout + r.stderr
 
 
 def test_commit_msg_stage_runs_only_the_message_lint(scratch: Path) -> None:

@@ -48,7 +48,7 @@ extend-exclude = ["spikes"]
 extend-select = ["TID251"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"yaml".msg = "ADR 0028: import ruamel.yaml. PyYAML is present only through pre-commit and yamllint."
+"yaml".msg = "ADR 0028: import ruamel.yaml. PyYAML is only a transitive dependency (OpenLineage client, pre-commit, yamllint)."
 
 [tool.mypy]
 strict = true
