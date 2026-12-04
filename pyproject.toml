@@ -25,7 +25,15 @@ k2e-contracts = { workspace = true }
 k2e-cli = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["packages"]
+testpaths = ["packages", "tests"]
+
+[tool.coverage.run]
+# Measure package source, unimported modules included; never the tests (review R-009).
+source = ["packages"]
+omit = ["*/tests/*"]
+
+[tool.coverage.report]
+include_namespace_packages = true
 
 [tool.ruff]
 line-length = 100
