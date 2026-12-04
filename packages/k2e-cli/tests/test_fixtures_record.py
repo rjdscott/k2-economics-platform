@@ -52,7 +52,7 @@ def rec(
     source: str = "abs",
     url: str = URL,
     name: str = "x.csv",
-    fetch: FakeFetcher | None = None,
+    fetch: fixtures.Fetcher | None = None,
     **kw: object,
 ) -> Path:
     return record_fixture(
@@ -150,7 +150,22 @@ def test_non_https_refused_before_fetch(tmp_path: Path) -> None:
     assert fetch.calls == []
 
 
-@pytest.mark.parametrize("name", ["../x", "a/../../x", "/etc/passwd", "a/b", "..", ".hidden"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "../x",
+        "a/../../x",
+        "/etc/passwd",
+        "a/b",
+        "..",
+        ".hidden",
+        # R-006: a name that is another fixture's sidecar, or too long for its sidecar.
+        "x.csv.sidecar.json",
+        "a" * 129,
+        "a" * 250,
+    ],
+    ids=lambda name: name if len(name) < 20 else f"{len(name)} characters",
+)
 def test_name_cannot_escape(tmp_path: Path, name: str) -> None:
     fetch = FakeFetcher()
     with pytest.raises(RecordError, match="invalid name"):
@@ -173,6 +188,47 @@ def test_symlinked_source_dir_cannot_escape(tmp_path: Path) -> None:
     with pytest.raises(RecordError, match="escapes"):
         rec(root)
     assert list(outside.iterdir()) == []
+
+
+def test_longest_name_is_recorded(tmp_path: Path) -> None:
+    rec(tmp_path, name="a" * 128)
+    assert (tmp_path / "abs" / ("a" * 128 + ".sidecar.json")).exists()
+
+
+@pytest.mark.parametrize("which", ["x.csv", "x.csv.sidecar.json"])
+@pytest.mark.parametrize("target", ["outside", "inside"])
+def test_symlink_at_either_output_path_is_refused(tmp_path: Path, which: str, target: str) -> None:
+    """R-006: a dangling symlink at the payload or sidecar path is refused before the fetch,
+    whether it points outside the golden root or at another file inside it."""
+    root = tmp_path / "golden"
+    (root / "abs").mkdir(parents=True)
+    pointed = tmp_path / "outside.json" if target == "outside" else root / "abs" / "other.csv"
+    (root / "abs" / which).symlink_to(pointed)
+    fetch = FakeFetcher()
+    with pytest.raises(RecordError, match="symlink"):
+        rec(root, fetch=fetch)
+    assert fetch.calls == []
+    assert not pointed.exists()
+    assert sorted(p.name for p in (root / "abs").iterdir()) == [which]
+
+
+@pytest.mark.parametrize("which", ["x.csv", "x.csv.sidecar.json"])
+def test_file_created_during_the_fetch_is_kept_and_nothing_partial_is_left(
+    tmp_path: Path, which: str
+) -> None:
+    """R-006: creation is exclusive, so a file that appears after the early check is neither
+    overwritten nor left beside half a fixture."""
+    theirs = tmp_path / "abs" / which
+
+    def fetch(url: str, agent: str) -> FetchResult:
+        theirs.parent.mkdir(parents=True, exist_ok=True)
+        theirs.write_bytes(b"theirs")
+        return FetchResult(200, {"Content-Type": "text/csv"}, CSV.encode())
+
+    with pytest.raises(RecordError, match="already exists"):
+        rec(tmp_path, fetch=fetch)
+    assert theirs.read_bytes() == b"theirs"
+    assert [p.name for p in theirs.parent.iterdir()] == [which]
 
 
 def test_read_cap_and_bad_status(tmp_path: Path) -> None:
