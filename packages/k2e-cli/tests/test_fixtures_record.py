@@ -2,6 +2,7 @@
 
 import io
 import json
+import os
 import re
 import urllib.error
 import urllib.request
@@ -258,6 +259,10 @@ def test_url_with_credentials_is_refused_before_fetch(tmp_path: Path, url: str) 
         "x.csv.sidecar.json",
         "a" * 129,
         "a" * 250,
+        # R-031: sidecar look-alikes in any case, and a trailing dot (dropped on Windows).
+        "x.Sidecar.json",
+        "x.csv.SIDECAR.JSON",
+        "trail.",
     ],
     ids=lambda name: name if len(name) < 20 else f"{len(name)} characters",
 )
@@ -329,15 +334,22 @@ def test_file_created_during_the_fetch_is_kept_and_nothing_partial_is_left(
 def test_no_payload_is_left_when_writing_the_sidecar_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """R-006: any failure, such as a full disk, removes what this call created."""
-    real_open = Path.open
+    """R-006: any failure, such as a full disk, removes what this call created. The sidecar
+    open fails whichever API the recorder uses, `Path.open` or `os.open`."""
+    real_path_open, real_os_open = Path.open, os.open
 
     def full_disk(path: Path, *args: Any, **kwargs: Any) -> Any:  # Any: Path.open's own types
         if path.name.endswith(".sidecar.json"):
             raise OSError(28, "No space left on device")
-        return real_open(path, *args, **kwargs)
+        return real_path_open(path, *args, **kwargs)
+
+    def full_disk_os(path: Any, *args: Any, **kwargs: Any) -> int:  # Any: os.open's path types
+        if str(path).endswith(".sidecar.json"):
+            raise OSError(28, "No space left on device")
+        return real_os_open(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "open", full_disk)
+    monkeypatch.setattr(os, "open", full_disk_os)
     with pytest.raises(OSError, match="No space"):
         rec(tmp_path)
     assert list((tmp_path / "abs").iterdir()) == []
@@ -532,3 +544,50 @@ def test_real_opener_refuses_a_repeated_allowlisted_header(monkeypatch: pytest.M
     serve(monkeypatch, {URL: (200, [("ETag", '"a"'), ("ETag", '"b"')], CSV.encode())})
     with pytest.raises(RecordError, match="etag"):
         fixtures.urllib_fetcher(URL, "k2e/test")
+
+
+@pytest.mark.parametrize("existed", [True, False], ids=["replaced", "appeared"])
+def test_source_directory_swapped_for_a_symlink_during_the_fetch(
+    tmp_path: Path, existed: bool
+) -> None:
+    """R-031: containment holds at write time, not only when checked before the fetch."""
+    root, outside = tmp_path / "golden", tmp_path / "outside"
+    outside.mkdir()
+    (root / "abs").mkdir(parents=True) if existed else root.mkdir()
+
+    def fetch(url: str, agent: str) -> FetchResult:
+        if existed:
+            (root / "abs").rmdir()
+        (root / "abs").symlink_to(outside, target_is_directory=True)
+        return FetchResult(200, {"Content-Type": "text/csv"}, CSV.encode())
+
+    with pytest.raises(RecordError, match="symlink"):
+        rec(root, fetch=fetch)
+    assert list(outside.iterdir()) == []
+
+
+@pytest.mark.parametrize("existing", ["Data.CSV", "DATA.csv.sidecar.json"])
+def test_name_differing_only_by_case_is_refused_before_the_fetch(
+    tmp_path: Path, existing: str
+) -> None:
+    """R-031: `data.csv` beside `Data.CSV` collide on a case-insensitive checkout."""
+    (tmp_path / "abs").mkdir()
+    (tmp_path / "abs" / existing).write_bytes(b"theirs")
+    fetch = FakeFetcher()
+    with pytest.raises(RecordError, match="case"):
+        rec(tmp_path, name="data.csv", fetch=fetch)
+    assert fetch.calls == []
+    assert [p.name for p in (tmp_path / "abs").iterdir()] == [existing]
+
+
+def test_name_differing_only_by_case_from_a_file_made_during_the_fetch(tmp_path: Path) -> None:
+    theirs = tmp_path / "abs" / "DATA.CSV"
+
+    def fetch(url: str, agent: str) -> FetchResult:
+        theirs.parent.mkdir(parents=True, exist_ok=True)
+        theirs.write_bytes(b"theirs")
+        return FetchResult(200, {"Content-Type": "text/csv"}, CSV.encode())
+
+    with pytest.raises(RecordError, match="case"):
+        rec(tmp_path, name="data.csv", fetch=fetch)
+    assert [p.name for p in theirs.parent.iterdir()] == ["DATA.CSV"]

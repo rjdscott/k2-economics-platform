@@ -8,8 +8,9 @@ fetcher is injected, so tests never touch the network. Invariants:
 - only a 200 response is recorded, and the body read is capped;
 - only allowlisted response headers reach disk, each with one single-line value;
 - a trim copies whole records of the publisher's bytes, never re-serialises them;
-- the payload and sidecar paths stay inside the golden root, through no symlink, and are
-  created together and exclusively;
+- the payload and sidecar paths stay inside the golden root, through no symlink, at write time
+  as well as before the fetch, and are created together and exclusively; no fixture name
+  differs only by case from another file in its directory;
 - a file over 1 MB (1,000,000 bytes) is written only with a stated reason.
 """
 
@@ -19,10 +20,12 @@ import csv
 import hashlib
 import io
 import json
+import os
 import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.client import HTTPMessage
@@ -50,7 +53,7 @@ HEADER_ALLOWLIST = frozenset(
     }
 )
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
-_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+_NAME = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?")  # no trailing dot
 # Query parameter names that may carry a credential; a substring match, so it fails closed.
 _CREDENTIAL = re.compile(r"key|token|secret|sig|pass|auth|credential|session|cookie", re.IGNORECASE)
 
@@ -168,17 +171,23 @@ def trim_csv(data: bytes, filters: Mapping[str, str], header_row: int = 0) -> by
 
 
 def _output_paths(root: Path, source: str, name: str) -> tuple[Path, Path]:
-    """The payload and sidecar paths, both checked: under the resolved root, through no symlink.
+    """The payload and sidecar paths, checked before the fetch: under the resolved root,
+    through no symlink, and not differing only by case from a file already there.
 
     `resolve()` follows every symlink on the way, a dangling one included, so a path equal to
-    its own resolution has none and stays under the root.
+    its own resolution has none and stays under the root. `_create_all` holds the same
+    invariant at write time.
     """
     if not _SLUG.fullmatch(source):
         raise RecordError(f"invalid source {source!r}")
-    if not _NAME.fullmatch(name) or len(name) > MAX_NAME_LENGTH or name.endswith(SIDECAR_SUFFIX):
+    if (
+        not _NAME.fullmatch(name)
+        or len(name) > MAX_NAME_LENGTH
+        or name.casefold().endswith(SIDECAR_SUFFIX)
+    ):
         raise RecordError(
             f"invalid name {name!r}: at most {MAX_NAME_LENGTH} characters, no path separators, "
-            f"'..', absolute paths or {SIDECAR_SUFFIX!r} ending"
+            f"'..', absolute paths, trailing dot or {SIDECAR_SUFFIX!r} ending in any case"
         )
     base = root.resolve()
     paths = base / source / name, base / source / (name + SIDECAR_SUFFIX)
@@ -186,25 +195,59 @@ def _output_paths(root: Path, source: str, name: str) -> tuple[Path, Path]:
         raise RecordError(
             "output path escapes the golden fixtures directory or goes through a symlink"
         )
+    if paths[0].parent.is_dir():
+        _refuse_case_variants(os.listdir(paths[0].parent), [p.name for p in paths])
     return paths
 
 
-def _create_all(files: list[tuple[Path, bytes]]) -> None:
-    """Create every file exclusively, or none. Mode `x` is O_CREAT | O_EXCL, which refuses an
-    existing file and any symlink, so nothing is overwritten; on any failure the files this
-    call created are removed, so no payload is left without its sidecar."""
-    created: list[Path] = []
+def _refuse_case_variants(entries: list[str], names: list[str]) -> None:
+    """Refuse a name that differs only by case from an entry, since the two would collide on a
+    case-insensitive checkout. An exact match is left to the exclusive creation."""
+    folded = {name.casefold() for name in names}
+    if clash := sorted(e for e in entries if e.casefold() in folded and e not in names):
+        raise RecordError(f"{names[0]} differs only by case from existing {', '.join(clash)}")
+
+
+def _create_all(root: Path, source: str, files: list[tuple[str, bytes]]) -> None:
+    """Create every file in `<root>/<source>` exclusively, or none.
+
+    Containment is held at write time, whatever changed during the fetch: the resolved root is
+    opened once, and the source directory and each file are opened relative to it with
+    O_NOFOLLOW, so no symlink below the root is followed; O_EXCL refuses an existing file.
+    The window left is the root path and its ancestors, resolved once by the caller and then
+    opened, which are repository directories, not ones the recorder writes. On any failure the
+    files this call created are removed, by name in the directory it holds open.
+    """
+    root_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        for path, data in files:
-            with path.open("xb") as out:
-                created.append(path)
+        with suppress(FileExistsError):
+            os.mkdir(source, dir_fd=root_fd)
+        try:
+            dir_fd = os.open(source, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root_fd)
+        except OSError as exc:  # ELOOP or ENOTDIR: a symlink, or no directory, in its place
+            raise RecordError(
+                f"output directory {source} goes through a symlink or is not a directory"
+            ) from exc
+    finally:
+        os.close(root_fd)
+    created: list[str] = []
+    try:
+        _refuse_case_variants(os.listdir(dir_fd), [name for name, _ in files])
+        for name, data in files:
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+            fd = os.open(name, flags, 0o666, dir_fd=dir_fd)
+            created.append(name)
+            with os.fdopen(fd, "wb") as out:
                 out.write(data)
     except BaseException as exc:
-        for path in created:
-            path.unlink(missing_ok=True)
+        for name in created:
+            with suppress(FileNotFoundError):
+                os.unlink(name, dir_fd=dir_fd)
         if isinstance(exc, FileExistsError):
             raise RecordError(f"{exc.filename} already exists; refusing to overwrite") from exc
         raise
+    finally:
+        os.close(dir_fd)
 
 
 def record_fixture(
@@ -271,9 +314,10 @@ def record_fixture(
     if size_reason:
         sidecar["size_reason"] = size_reason
 
-    payload_path.parent.mkdir(parents=True, exist_ok=True)
+    base = payload_path.parent.parent
+    base.mkdir(parents=True, exist_ok=True)
     sidecar_bytes = (json.dumps(sidecar, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    _create_all([(payload_path, body), (sidecar_path, sidecar_bytes)])
+    _create_all(base, source, [(payload_path.name, body), (sidecar_path.name, sidecar_bytes)])
     return payload_path
 
 

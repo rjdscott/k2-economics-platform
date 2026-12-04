@@ -6,6 +6,7 @@ loaded with ruamel.yaml's default round-trip loader, the loader ADR 0028 chooses
 contracts, so the models are proven against what a contract file actually loads as.
 """
 
+import contextlib
 import copy
 import re
 from datetime import UTC, date, datetime
@@ -199,6 +200,45 @@ def test_scope_window_may_mix_period_kinds(start: str, end: str) -> None:
     doc = mutated(base("Dataset"), ("ingest", "scope", "periods"), {"from": start, "to": end})
     periods = models.Dataset.model_validate(doc).ingest.scope.periods
     assert (periods.from_, periods.to) == (start, end)
+
+
+@pytest.mark.parametrize(
+    "period",
+    ["9999", "9999-12", "9999-Q4", "9999-M12", "9999-12-31", "9999-W52", "9999-D365", "0001-W01"],
+)
+def test_periods_at_the_ends_of_the_calendar(period: str) -> None:
+    """R-032: a period of year 9999 is a period, even one that ends after 9999-12-31 (its
+    week 52 runs into year 10000); validation must not overflow on it."""
+    window = {"from": period, "to": "9999-12-31"}
+    doc = mutated(base("Dataset"), ("ingest", "scope", "periods"), window)
+    periods = models.Dataset.model_validate(doc).ingest.scope.periods
+    assert (periods.from_, periods.to) == (period, "9999-12-31")
+    doc = mutated(base("Dataset"), ("ingest", "scope", "periods"), {"from": "0001", "to": period})
+    assert models.Dataset.model_validate(doc).ingest.scope.periods.to == period
+
+
+SWEEP_YEARS = ["0000", "0001", "1900", "2000", "2024", "2025", "9998", "9999"]
+SWEEP_SUFFIXES = [
+    *("", "-00", "-01", "-02", "-12", "-13"),
+    *("-01-01", "-02-28", "-02-29", "-02-30", "-12-31", "-12-32"),
+    *("-A1", "-A2", "-S1", "-S2", "-S3", "-T1", "-T3", "-T4", "-Q1", "-Q4", "-Q5"),
+    *("-M01", "-M12", "-M13", "-W00", "-W01", "-W52", "-W53", "-W54"),
+    *("-D000", "-D001", "-D365", "-D366", "-D367"),
+]
+
+
+@pytest.mark.parametrize("period", [y + s for y in SWEEP_YEARS for s in SWEEP_SUFFIXES])
+def test_a_period_validates_or_gives_a_validation_error(period: str) -> None:
+    """R-032, a boundary sweep: every period string at the edges of each part, as either bound,
+    validates or gives a ValidationError; any other exception fails this test."""
+    for window in (
+        {"to": period},
+        {"from": period, "to": "9999-12-31"},
+        {"from": "0001", "to": period},
+    ):
+        doc = mutated(base("Dataset"), ("ingest", "scope", "periods"), window)
+        with contextlib.suppress(ValidationError):
+            models.Dataset.model_validate(doc)
 
 
 @pytest.mark.parametrize("key", ["all", "1.10001.10.50.M", "1..10.50.M+Q", "...."])
@@ -902,6 +942,17 @@ WITHIN: list[tuple[str, str, Loc, object, Loc, str]] = [
     ("day 366 of a common year", "Dataset", TO, "2025-D366", TO, "period"),
     ("semester 3", "Dataset", TO, "2025-S3", TO, "period"),
     ("year 0000", "Dataset", TO, "0000", TO, "period"),
+    ("day 366 of 9999", "Dataset", TO, "9999-D366", TO, "period"),
+    ("week 53 of 9999", "Dataset", TO, "9999-W53", TO, "period"),
+    ("day after 9999-12-31", "Dataset", TO, "9999-12-32", TO, "period"),
+    (
+        "window reversed at the end of the calendar",
+        "Dataset",
+        ("ingest", "scope", "periods"),
+        {"from": "9999-12-31", "to": "9999-12-30"},
+        ("ingest", "scope", "periods"),
+        "after",
+    ),
     (
         "window reversed",
         "Dataset",

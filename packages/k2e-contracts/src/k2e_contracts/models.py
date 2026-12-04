@@ -22,7 +22,7 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 from contextlib import suppress
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
@@ -126,25 +126,28 @@ _PERIOD = re.compile(
 _MONTHS_IN = {"A": 12, "S": 6, "T": 4, "Q": 3, "M": 1}
 
 
-def _period_span(period: str) -> tuple[date, date]:
-    """The days a period matching `_PERIOD` covers, as [start, end). Raises ValueError for a
-    day, ISO week or day of the year that the year does not have."""
+def _period_span(period: str) -> tuple[int, int]:
+    """The days a period matching `_PERIOD` covers, as [start, end) in proleptic Gregorian
+    ordinals. Ordinals, not dates, since a period of year 9999 may end after `date.max`
+    (9999-W52 runs to 10000-01-02). Raises ValueError for a day, ISO week or day of the year
+    that the year does not have, and nothing else."""
     year, rest = int(period[:4]), period[5:]
     if len(rest) == 5:  # YYYY-MM-DD
-        start = date.fromisoformat(period)
-        return start, start + timedelta(days=1)
+        start = date.fromisoformat(period).toordinal()
+        return start, start + 1
     kind, number = ("M", rest) if rest[:1].isdigit() else (rest[:1] or "A", rest[1:] or "1")
     if kind == "W":
-        start = date.fromisocalendar(year, int(number), 1)
-        return start, start + timedelta(weeks=1)
+        start = date.fromisocalendar(year, int(number), 1).toordinal()
+        return start, start + 7
     if kind == "D":
-        start = date(year, 1, 1) + timedelta(days=int(number) - 1)
-        if start.year != year:
+        start = date(year, 1, 1).toordinal() + int(number) - 1
+        if start > date(year, 12, 31).toordinal():
             raise ValueError(f"{year} has no day {number}")
-        return start, start + timedelta(days=1)
+        return start, start + 1
     first = (int(number) - 1) * _MONTHS_IN[kind]  # months of the year before the period
     end = first + _MONTHS_IN[kind]
-    return date(year, first + 1, 1), date(year + end // 12, end % 12 + 1, 1)
+    after = date(year, 12, 31).toordinal() + 1 if end == 12 else date(year, end + 1, 1).toordinal()
+    return date(year, first + 1, 1).toordinal(), after
 
 
 def _period(value: object) -> object:
