@@ -1,0 +1,62 @@
+# Spike S5, exit criterion E3: time the property-test session on a
+# GitHub-hosted standard runner. Temporary: removed by the M0 gate PR (R-16).
+name: spikes
+
+on:
+  pull_request:
+    paths:
+      - "spikes/20261204-s5-dbt-sql-property-tests/**"
+  workflow_dispatch:
+    inputs:
+      directory:
+        description: "Spike directory, relative to the repository root"
+        required: true
+        default: "spikes/20261204-s5-dbt-sql-property-tests"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spikes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  s5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SPIKE_DIR: ${{ inputs.directory || 'spikes/20261204-s5-dbt-sql-property-tests' }}
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          version: "0.9.25"
+          enable-cache: false
+
+      - name: Check the directory input
+        run: |
+          case "$SPIKE_DIR" in
+            spikes/20*-s5-*) ;;
+            *) echo "unexpected directory: $SPIKE_DIR"; exit 1 ;;
+          esac
+          test -f "$SPIKE_DIR/run.py"
+
+      - name: Runner facts
+        run: |
+          echo "nproc=$(nproc)"
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          free -m | head -2
+
+      - name: Install the locked script environment (not part of the E3 session)
+        run: time uv sync --locked --python 3.12 --script "$SPIKE_DIR/run.py"
+
+      - name: E1 session, timed (E3)
+        run: time uv run --locked --python 3.12 --script "$SPIKE_DIR/run.py"
+
+      - name: E2 mutant
+        if: ${{ !cancelled() }}
+        run: uv run --locked --python 3.12 --script "$SPIKE_DIR/run.py" --mutant
