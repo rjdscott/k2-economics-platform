@@ -8,3 +8,6 @@ __pycache__/
 .pytest_cache/
 .coverage
 node_modules/
+
+# Claude Code agent worktrees
+.claude/worktrees/

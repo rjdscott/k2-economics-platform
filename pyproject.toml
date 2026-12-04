@@ -29,6 +29,8 @@ testpaths = ["packages"]
 
 [tool.ruff]
 line-length = 100
+# Records under docs/ may carry throwaway analysis scripts; they are not product code.
+extend-exclude = ["docs"]
 
 [tool.mypy]
 strict = true
