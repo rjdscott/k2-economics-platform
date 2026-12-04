@@ -8,7 +8,8 @@ contracts, so the models are proven against what a contract file actually loads 
 
 import copy
 import re
-from datetime import date
+from datetime import date, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +36,25 @@ def load(name: str) -> Doc:
     return load_text((EXAMPLES / name).read_text())
 
 
+# DESIGN 5.3 writes these thresholds unquoted, so they load as floats (see
+# `test_design_dataset_example_needs_quoted_max_abs`); the valid base quotes them.
+UNQUOTED_MAX_ABS = "{percent: 0.5, index: 1.0}"
+MAX_ABS: Loc = ("quality", "warning", 1, "revision_magnitude", "max_abs")
+
+
 def base(kind: str) -> Doc:
     """The DESIGN example of `kind`, as the valid starting point of every invalid case."""
+    if kind == "Dataset":
+        text = (EXAMPLES / "dataset.yaml").read_text()
+        assert text.count(UNQUOTED_MAX_ABS) == 1
+        return load_text(text.replace(UNQUOTED_MAX_ABS, '{percent: "0.5", index: "1.0"}'))
     return load({"Source": "source.yaml"}[kind])
+
+
+def validation_errors(kind: str, doc: Doc) -> list[tuple[Loc, str]]:
+    with pytest.raises(ValidationError) as info:
+        getattr(models, kind).model_validate(doc)
+    return [(error["loc"], error["msg"]) for error in info.value.errors()]
 
 
 def mutated(doc: Doc, path: Loc, value: object) -> Doc:
@@ -73,7 +90,7 @@ def test_example_is_verbatim_from_design(heading: str, index: int, name: str) ->
     assert (EXAMPLES / name).read_text() == design_yaml_blocks(heading)[index]
 
 
-@pytest.mark.parametrize("kind", ["Source"])
+@pytest.mark.parametrize("kind", ["Source", "Dataset"])
 def test_valid_example(kind: str) -> None:
     contract = getattr(models, kind).model_validate(base(kind))
     assert contract.kind == kind
@@ -88,6 +105,101 @@ def test_source_example_values() -> None:
     assert source.access_terms.automated_access == "permitted"
     assert source.access_terms.max_requests_per_hour is None
     assert source.politeness.timeout == "PT30S"
+
+
+def test_dataset_example_values() -> None:
+    dataset = models.Dataset.model_validate(base("Dataset"))
+    key_order = [dimension.id for dimension in dataset.structure.dimensions]
+    assert key_order == ["MEASURE", "INDEX", "TSEST", "REGION", "FREQ"]
+    assert dataset.series_aliases["headline_yoy"] == "3.10001.10.50.M"
+    assert dataset.ingest.flow_ref == "ABS,CPI,2.0.0"
+    assert dataset.ingest.scope.periods.from_ is None
+    assert dataset.ingest.incremental is None
+    row_count, revision, _ = dataset.quality.warning
+    assert row_count.row_count_change == models.RowCountChange(max_pct=Decimal(20))
+    assert revision.revision_magnitude is not None
+    max_abs = revision.revision_magnitude.max_abs
+    assert {unit: str(value) for unit, value in max_abs.items()} == {
+        "percent": "0.5",
+        "index": "1.0",
+    }
+    assert dataset.serving.featured_series == ["headline_yoy", "trimmed_mean_yoy"]
+
+
+def test_design_dataset_example_needs_quoted_max_abs() -> None:
+    """DESIGN 5.3 as written is invalid: its `max_abs` values load as floats (ADR 0028).
+
+    Reported as a DESIGN contradiction, not absorbed by the model: an exact-decimal field
+    takes no float, and quoting the two values is the only change the example needs.
+    """
+    errors = validation_errors("Dataset", load("dataset.yaml"))
+    assert [loc for loc, _ in errors] == [(*MAX_ABS, "percent"), (*MAX_ABS, "index")]
+    assert all("quoted" in message for _, message in errors)
+
+
+def test_exact_decimal_keeps_every_digit_of_a_quoted_value() -> None:
+    # The 18-digit case of ADR 0028.
+    doc = mutated(base("Dataset"), (*MAX_ABS, "percent"), "123456789012.123456")
+    revision = models.Dataset.model_validate(doc).quality.warning[1].revision_magnitude
+    assert revision is not None
+    assert str(revision.max_abs["percent"]) == "123456789012.123456"
+
+
+def test_exact_decimal_rejects_an_unquoted_value_that_lost_digits() -> None:
+    loaded = load_text("percent: 123456789012.123456\n")["percent"]
+    assert repr(float(loaded)) == "123456789012.12346"  # rounded by the loader (ADR 0028)
+    errors = validation_errors("Dataset", mutated(base("Dataset"), (*MAX_ABS, "percent"), loaded))
+    assert [loc for loc, _ in errors] == [(*MAX_ABS, "percent")]
+    assert "quoted" in errors[0][1]
+
+
+def test_incremental_example() -> None:
+    doc = mutated(base("Dataset"), ("ingest", "completeness"), "partial")
+    doc["ingest"]["incremental"] = load("dataset_incremental.yaml")["incremental"]
+    incremental = models.Dataset.model_validate(doc).ingest.incremental
+    assert incremental == models.Incremental(
+        mode="updated_after", overlap="PT24H", full_fetch_every="P7D"
+    )
+
+
+def test_incremental_defaults() -> None:
+    # DESIGN 7.6: overlap defaults to PT24H and the periodic full fetch to P7D.
+    doc = mutated(base("Dataset"), ("ingest", "incremental"), {"mode": "updated_after"})
+    incremental = models.Dataset.model_validate(doc).ingest.incremental
+    assert incremental is not None
+    assert (incremental.overlap, incremental.full_fetch_every) == ("PT24H", "P7D")
+
+
+def test_flow_ref_belongs_to_sdmx_only() -> None:
+    doc = mutated(base("Dataset"), ("ingest", "flow_ref"), DROP)
+    doc["archetype"] = "rba_table"
+    assert models.Dataset.model_validate(doc).ingest.flow_ref is None
+
+
+@pytest.mark.parametrize(
+    ("written", "kept"),
+    [
+        ("2025", "2025"),
+        ("2025-09", "2025-09"),
+        ("2025-Q3", "2025-Q3"),
+        ("2025-09-30", "2025-09-30"),
+        (date(2025, 9, 30), "2025-09-30"),  # an unquoted ISO date loads as a date
+    ],
+)
+def test_scope_period_bounds(written: object, kept: str) -> None:
+    doc = mutated(base("Dataset"), ("ingest", "scope", "periods", "from"), written)
+    assert models.Dataset.model_validate(doc).ingest.scope.periods.from_ == kept
+
+
+def test_fiscal_year_start() -> None:
+    doc = mutated(base("Dataset"), ("structure", "fiscal_year_start"), "07-01")
+    assert models.Dataset.model_validate(doc).structure.fiscal_year_start == "07-01"
+
+
+def test_key_mapping_maps_old_keys_to_keys_of_this_version() -> None:
+    mapping = {"abs.cpi:3.10001.10.50": "abs.cpi:3.10001.10.50.M"}
+    doc = mutated(base("Dataset"), ("key_mapping",), mapping)
+    assert models.Dataset.model_validate(doc).key_mapping == mapping
 
 
 INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
@@ -183,6 +295,391 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
         -1,
         ("politeness", "max_retries"),
         "greater than or equal to 0",
+    ),
+    ("unknown field", "Dataset", ("ingest", "full"), True, ("ingest", "full"), "Extra"),
+    ("id without dataset part", "Dataset", ("id",), "abs", ("id",), "pattern"),
+    ("id of another source", "Dataset", ("source",), "rba", ("source",), "first part"),
+    ("owner with space", "Dataset", ("owner",), "data team", ("owner",), "pattern"),
+    ("tag upper case", "Dataset", ("tags", 0), "Prices", ("tags", 0), "pattern"),
+    (
+        "third party missing",
+        "Dataset",
+        ("third_party_content",),
+        DROP,
+        ("third_party_content",),
+        "required",
+    ),
+    (
+        "third party as string",
+        "Dataset",
+        ("third_party_content",),
+        "false",
+        ("third_party_content",),
+        "valid boolean",
+    ),
+    (
+        "licence_override invalid",
+        "Dataset",
+        ("licence_override",),
+        {"id": "CC-BY-4.0", "url": "https://x.org/", "confirmed": False, "redistribution": "maybe"},
+        ("licence_override", "redistribution"),
+        "'permitted'",
+    ),
+    (
+        "completeness closed",
+        "Dataset",
+        ("ingest", "completeness"),
+        "some",
+        ("ingest", "completeness"),
+        "'full'",
+    ),
+    (
+        "flow_ref shape",
+        "Dataset",
+        ("ingest", "flow_ref"),
+        "ABS/CPI/2.0.0",
+        ("ingest", "flow_ref"),
+        "pattern",
+    ),
+    ("flow_ref missing for sdmx", "Dataset", ("ingest", "flow_ref"), DROP, ("ingest",), "flow_ref"),
+    ("flow_ref outside sdmx", "Dataset", ("archetype",), "rba_table", ("ingest",), "flow_ref"),
+    (
+        "scope key with space",
+        "Dataset",
+        ("ingest", "scope", "key"),
+        "M1 M2",
+        ("ingest", "scope", "key"),
+        "pattern",
+    ),
+    (
+        "period bound not a period",
+        "Dataset",
+        ("ingest", "scope", "periods", "to"),
+        "October 2025",
+        ("ingest", "scope", "periods", "to"),
+        "period",
+    ),
+    (
+        "period bound not a day",
+        "Dataset",
+        ("ingest", "scope", "periods", "to"),
+        "2025-02-30",
+        ("ingest", "scope", "periods", "to"),
+        "period",
+    ),
+    (
+        "period bound with time",
+        "Dataset",
+        ("ingest", "scope", "periods", "to"),
+        datetime(2025, 9, 30, 12, 0),
+        ("ingest", "scope", "periods", "to"),
+        "period",
+    ),
+    (
+        "incremental mode closed",
+        "Dataset",
+        ("ingest", "incremental"),
+        {"mode": "since"},
+        ("ingest", "incremental", "mode"),
+        "'updated_after'",
+    ),
+    (
+        "incremental overlap",
+        "Dataset",
+        ("ingest", "incremental"),
+        {"mode": "updated_after", "overlap": "24h"},
+        ("ingest", "incremental", "overlap"),
+        "ISO 8601",
+    ),
+    (
+        "calendar of another source",
+        "Dataset",
+        ("ingest", "schedule", "calendar"),
+        "rba",
+        ("ingest",),
+        "calendar",
+    ),
+    (
+        "fallback poll not cron",
+        "Dataset",
+        ("ingest", "schedule", "fallback_poll"),
+        "every 6 hours",
+        ("ingest", "schedule", "fallback_poll"),
+        "pattern",
+    ),
+    (
+        "dimension role closed",
+        "Dataset",
+        ("structure", "dimensions", 0, "role"),
+        "measure",
+        ("structure", "dimensions", 0, "role"),
+        "'measure_type'",
+    ),
+    (
+        "dimension mapped and source-coded",
+        "Dataset",
+        ("structure", "dimensions", 1, "maps_to"),
+        "k2e:INDEX",
+        ("structure", "dimensions", 1),
+        "exactly one",
+    ),
+    (
+        "dimension neither mapped nor source-coded",
+        "Dataset",
+        ("structure", "dimensions", 0, "maps_to"),
+        DROP,
+        ("structure", "dimensions", 0),
+        "exactly one",
+    ),
+    (
+        "maps_to without k2e prefix",
+        "Dataset",
+        ("structure", "dimensions", 0, "maps_to"),
+        "MEASURE_TYPE",
+        ("structure", "dimensions", 0, "maps_to"),
+        "pattern",
+    ),
+    (
+        "codelist closed",
+        "Dataset",
+        ("structure", "dimensions", 1, "codelist"),
+        "abs",
+        ("structure", "dimensions", 1, "codelist"),
+        "'source'",
+    ),
+    (
+        "no dimensions",
+        "Dataset",
+        ("structure", "dimensions"),
+        [],
+        ("structure", "dimensions"),
+        "at least 1",
+    ),
+    (
+        "component id twice",
+        "Dataset",
+        ("structure", "attributes", 0, "id"),
+        "FREQ",
+        ("structure",),
+        "FREQ",
+    ),
+    (
+        "two frequency dimensions",
+        "Dataset",
+        ("structure", "dimensions", 0, "role"),
+        "frequency",
+        ("structure",),
+        "frequency",
+    ),
+    (
+        "attribute role twice",
+        "Dataset",
+        ("structure", "attributes", 1, "role"),
+        "unit",
+        ("structure",),
+        "unit",
+    ),
+    (
+        "period_anchor closed",
+        "Dataset",
+        ("structure", "period_anchor"),
+        "middle",
+        ("structure", "period_anchor"),
+        "'start'",
+    ),
+    (
+        "fiscal_year_start not a day",
+        "Dataset",
+        ("structure", "fiscal_year_start"),
+        "02-29",
+        ("structure", "fiscal_year_start"),
+        "MM-DD",
+    ),
+    (
+        "precision as string",
+        "Dataset",
+        ("structure", "value", "precision"),
+        "18",
+        ("structure", "value", "precision"),
+        "valid integer",
+    ),
+    (
+        "scale above precision",
+        "Dataset",
+        ("structure", "value"),
+        {"precision": 4, "scale": 6},
+        ("structure", "value"),
+        "decimal(38,12)",
+    ),
+    (
+        "bound wider than storage",
+        "Dataset",
+        ("structure", "value"),
+        {"precision": 38, "scale": 6},
+        ("structure", "value"),
+        "decimal(38,12)",
+    ),
+    (
+        "alias name upper case",
+        "Dataset",
+        ("series_aliases", "Headline"),
+        "3.10001.10.50.M",
+        ("series_aliases", "Headline", "[key]"),
+        "pattern",
+    ),
+    (
+        "alias with a code missing",
+        "Dataset",
+        ("series_aliases", "headline_yoy"),
+        "3.10001.10.50",
+        ("series_aliases",),
+        "5 dimensions",
+    ),
+    (
+        "alias code not percent-encoded",
+        "Dataset",
+        ("series_aliases", "headline_yoy"),
+        "3.10001.10.50.M/S",
+        ("series_aliases", "headline_yoy"),
+        "pattern",
+    ),
+    (
+        "warning check under blocking",
+        "Dataset",
+        ("quality", "blocking", 0, "row_count_change"),
+        {"max_pct": 20},
+        ("quality", "blocking", 0, "row_count_change"),
+        "Extra",
+    ),
+    (
+        "warning entry with two checks",
+        "Dataset",
+        ("quality", "warning", 2, "row_count_change"),
+        {"max_pct": 5},
+        ("quality", "warning", 2),
+        "exactly one",
+    ),
+    (
+        "warning entry with no check",
+        "Dataset",
+        ("quality", "warning", 2, "series_discontinued"),
+        None,
+        ("quality", "warning", 2),
+        "exactly one",
+    ),
+    (
+        "check listed twice",
+        "Dataset",
+        ("quality", "warning", 2),
+        {"row_count_change": {"max_pct": 5}},
+        ("quality",),
+        "row_count_change",
+    ),
+    (
+        "checked component undeclared",
+        "Dataset",
+        ("quality", "blocking", 0, "codes_in_codelist", 0),
+        "TSES",
+        ("quality",),
+        "TSES",
+    ),
+    (
+        "checked component not mapped",
+        "Dataset",
+        ("quality", "blocking", 0, "codes_in_codelist", 0),
+        "INDEX",
+        ("quality",),
+        "INDEX",
+    ),
+    (
+        "max_pct negative",
+        "Dataset",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "-1",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "greater than or equal to 0",
+    ),
+    (
+        "max_pct float",
+        "Dataset",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        12.5,
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "quoted",
+    ),
+    (
+        "max_pct boolean",
+        "Dataset",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        True,
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "quoted",
+    ),
+    (
+        "max_pct not a number",
+        "Dataset",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "twenty",
+        ("quality", "warning", 0, "row_count_change", "max_pct"),
+        "decimal",
+    ),
+    (
+        "max_abs unit code",
+        "Dataset",
+        (*MAX_ABS, "per cent"),
+        "1",
+        (*MAX_ABS, "per cent", "[key]"),
+        "pattern",
+    ),
+    ("max_abs empty", "Dataset", MAX_ABS, {}, MAX_ABS, "at least 1"),
+    (
+        "cadence not ISO 8601",
+        "Dataset",
+        ("sla", "expected_cadence"),
+        "monthly",
+        ("sla", "expected_cadence"),
+        "ISO 8601",
+    ),
+    (
+        "public as string",
+        "Dataset",
+        ("serving", "public"),
+        "true",
+        ("serving", "public"),
+        "valid boolean",
+    ),
+    ("public missing", "Dataset", ("serving", "public"), DROP, ("serving", "public"), "required"),
+    (
+        "featured series undeclared",
+        "Dataset",
+        ("serving", "featured_series", 0),
+        "headline",
+        ("serving",),
+        "headline",
+    ),
+    (
+        "key_mapping key malformed",
+        "Dataset",
+        ("key_mapping",),
+        {"not a key": "abs.cpi:3.10001.10.50.M"},
+        ("key_mapping", "not a key", "[key]"),
+        "pattern",
+    ),
+    (
+        "key_mapping from another dataset",
+        "Dataset",
+        ("key_mapping",),
+        {"abs.cpi_m:3.10001.10.50.M": "abs.cpi:3.10001.10.50.M"},
+        ("key_mapping",),
+        "abs.cpi:",
+    ),
+    (
+        "key_mapping to a key of the wrong length",
+        "Dataset",
+        ("key_mapping",),
+        {"abs.cpi:3.10001.10.50": "abs.cpi:3.10001.10.50.M.X"},
+        ("key_mapping",),
+        "5 dimensions",
     ),
 ]
 
