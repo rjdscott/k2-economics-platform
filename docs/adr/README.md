@@ -14,7 +14,7 @@ Not for: plans, task breakdowns or reversible implementation details.
 
 ADRs are flat and numbered: `docs/adr/NNNN-slug.md`, four digits, next free number, MADR format. They are cited by number, so they do not use `YYYYMMDD-slug/` run directories. Numbers are never reused.
 
-**Reserved numbers.** A work plan may reserve numbers for ADRs that parallel PRs will write, so they never collide. A reserved number counts as taken: the ADR it was reserved for uses it, and one that ends up unused stays unused. Reserved by the M0 work plan (`docs/plans/20261204-m0-foundations-and-spikes/001-plan.md`): 0028 (YAML library, PLAN M0.0), 0029 (spike S5 result), 0030 (S1), 0031 (S2), 0032 (S3), 0033 (S4).
+**Reserved numbers.** A work plan may reserve numbers for ADRs that parallel PRs will write, so they never collide. A reserved number counts as taken: the ADR it was reserved for uses it, and one that ends up unused stays unused. Reserved by the M0 work plan (`docs/plans/20261204-m0-foundations-and-spikes/001-plan.md`): 0028 (YAML library, PLAN M0.0), 0029 (spike S5 result), 0030 (S1), 0031 (S2), 0032 (S3), 0033 (S4), 0034 (spike S6 result, the S3 stand-in).
 
 ## Format
 

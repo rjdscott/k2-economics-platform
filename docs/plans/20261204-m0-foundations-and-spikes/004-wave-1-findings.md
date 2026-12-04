@@ -34,8 +34,9 @@ flowchart LR
   F2 --> OI2["PLAN open item 2"]
   F2 --> M215["PLAN M2.15 archive ingest"]
   S3["S3 stand-in (pre-M0.12)"] --> F3["MinIO unusable"]
-  F3 --> ADRN["New ADR, 0034 or later"]
-  F3 --> M012["PLAN M0.12 compose stack"]
+  F3 --> S6["Spike S6 tournament, wave 2"]
+  S6 --> ADRN["ADR 0034, owner accepts (OT8)"]
+  ADRN --> M012["PLAN M0.12 compose stack"]
   TP["Third publisher (M0.10b)"] --> F4["Eurostat"]
   F4 --> M94["PLAN M9.4"]
   TR["ABS and RBA terms"] --> F5["RBA per-series sources unknown"]
@@ -55,7 +56,8 @@ flowchart LR
   2. Bring `k2e probe` forward from M4.3 to M1 for ABS, and fetch in full only when the probe says new content is likely.
   3. Slow the per-source fallback poll (for example daily) and accept the remaining growth.
   4. Scope the Labour Force contract to the series the labour market pulse needs, which cuts the payload itself.
-- Lead recommendation: 1 and 4 together; 2 stays in M4. Option 1 changes what ADR 0018 says the landing store holds and the cost model in ADR 0017, so it needs an ADR amendment and the owner's decision (AWS cost).
+- Owner decision O35: ABS needs at most one fetch a day, so the ABS fallback poll becomes daily (option 3).
+- Lead ruling 1 ([005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)): a daily poll alone still stores a new full copy every day, because every ABS response has a unique `meta.id`: about 230 MB a day for Labour Force, roughly 420 GB over five years (estimate). So a Proposed ADR amending 0017 and 0018, written in wave 2 and accepted by the owner, proposes the daily poll plus option 1: `k2e land` stores a payload only when its canonical hash differs from the latest stored payload of that dataset, and otherwise records the fetch in the fetch log as seen and unchanged. Option 4, scoping the Labour Force contract to fewer series, is not decided; it waits for real payload measurements. Option 2 stays in M4.
 - To verify first: which fields vary between fetches (`meta.id`, `meta.prepared`, anything else). This needs two real payloads, so it waits for confirmed ABS terms.
 
 ### W1-2. ABS archives of past vintages exist (feeds PLAN open item 2)
@@ -63,7 +65,8 @@ flowchart LR
 - Finding (archive C-001, C-002, C-007): the ABS website keeps dated previous-release pages with downloads under CC BY 4.0; Labour Force lists releases back to December 1993. DESIGN's statement that publishers keep no archive is true of the ABS Data API only.
 - A previous-release page shows its release date and time, so an archived vintage can carry a documented `vintage_from` with a precision flag, not only "first seen by the platform".
 - Not yet known: whether the old files are complete and parseable; only CPI was confirmed to carry downloads. Old release URLs are not predictable and must be discovered from each dataset's release list.
-- Consequence: real revision history for ABS from the first day is possible. This is the platform's main point of difference, so it is worth a small check (a person, or a spike after ABS terms are confirmed) before the owner decides whether archive ingest joins M2 or becomes its own milestone.
+- Consequence: real revision history for ABS from the first day is possible. This is the platform's main point of difference.
+- Owner decision O36: a small spike, after the owner confirms ABS terms (OT1), checks that old release files are complete and parseable for CPI and Labour Force. The owner decides where archive ingest goes with that evidence. No plan change until then.
 - RBA: no statement that dated versions are kept was found, and the RBA says tables may be withdrawn or discontinued at any time. That is not a confirmed absence, but nothing can be planned on, so RBA history is assumed to start at capture. The "Changes to Statistical Tables" page has an RSS feed worth capturing as metadata.
 - APRA: back-series files exist from 2019; whether they are per-release vintages is unconfirmed (archive C-015), and whether they count as backfill or archive is decided at v1.1.
 - Gap carried (peer review R-015): previous releases of Job Vacancies and WPI, two v1 inputs, were not opened, so M0.10 gives no yes or no for them. A person opens each release list before the owner decides open item 2.
@@ -73,11 +76,11 @@ flowchart LR
 - Finding: MinIO's repository states it is no longer maintained (archived 25 April 2026) and is distributed as source only; no community image is named.
 - Recommendation in the record: SeaweedFS (Apache-2.0, maintained, documented versioning, Object Lock, conditional headers and multipart; a worked Iceberg example in DuckDB's documentation; named in Lakekeeper's documentation). Runner-up RustFS.
 - Constraint: Lakekeeper warns that remote signing is unsafe on SeaweedFS, so the stack uses vended credentials.
-- Gap: DuckDB's SeaweedFS example uses SeaweedFS's own embedded Iceberg REST catalog, not Lakekeeper over SeaweedFS storage. Lakekeeper with SeaweedFS storage and vended credentials is therefore untested by any documentation example and must be proven in spike S1.
+- Gap: DuckDB's SeaweedFS example uses SeaweedFS's own embedded Iceberg REST catalog, not Lakekeeper over SeaweedFS storage. Lakekeeper with SeaweedFS storage and vended credentials is therefore untested by any documentation example and must be proven by running it (spike S6).
 - Unconfirmed: image digests, non-root user, arm64, footprint, per-header conditional write support.
 - Status: pre-M0.12 is partly complete (peer review R-005). Unanswered: whether the Lakekeeper image runs as non-root and exposes a health endpoint (the plan's second question); SeaweedFS image digests, non-root user and arm64; Lakekeeper on SeaweedFS storage with vended credentials.
-- Lead ruling: the S3 stand-in ADR, 0034, is a wave 2 task. Its agent first answers the Lakekeeper and SeaweedFS image questions from documentation (`/research`), then drafts ADR 0034 as Proposed. Spike S1 proves Lakekeeper on SeaweedFS storage with vended credentials before the owner accepts the ADR (OT8).
-- Open point for the lead: the plan starts M0.12 only after OT8 when a replacement is chosen, but S1 runs on M0.12's stack. Either M0.12 builds on ADR 0034 while it is Proposed, as it already does on ADR 0004, or the S1 check runs on a spike-local stack first. The wave schedule needs one of the two stated.
+- Owner decision O37: the stand-in is decided by research and a tournament of candidates, not by documentation alone, and the option of no local stand-in (real S3 only) is weighed seriously alongside them. The owner decides from the tournament record.
+- Lead ruling 2 ([005-owner-decisions-wave-1-review.md](../20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)), which replaces the earlier ruling that spike S1 would prove the combination: the tournament is its own spike, S6 (task M0.18, wave 2), with its own throwaway stack. Each candidate runs the same script: Lakekeeper catalog with vended credentials, PyIceberg append and branch operations, DuckDB read, conditional writes, versioning and Object Lock. The real-S3-only option is assessed on cost, offline development, continuous integration on fork pull requests and credentials. The record feeds ADR 0034. Order: S6, then ADR 0034 accepted by the owner (OT8), then M0.12 builds the compose stack, then S1 runs on that stack. No AWS resources are created. The three unanswered questions above are S6 exit criteria. The M0 plan (001-plan.md) carries the task, wave, spike and OT8 changes, and lists the matching PLAN.md change for the wave 2 pull request.
 
 ### W1-4. Third SDMX publisher: Eurostat (M9)
 
