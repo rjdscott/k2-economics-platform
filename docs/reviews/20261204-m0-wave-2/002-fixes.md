@@ -79,7 +79,7 @@ Dated 2026-12-04, added by the lead after merging the second fix round. `make li
 | R-029 | Fixed | 122f7e8, 85348ff | `gh -R` and `gh --repo` before the subcommand, and `gh api --method` in any case, are in the blocked cases |
 | R-030 | Fixed | 122f7e8, 85348ff | Rules for colon-refspec deletes, `git subtree push` and `git send-pack`; the inherent list now drops `env git` (refused) and names ANSI-C quoting and brace expansion |
 | R-031 | Fixed | e1bcfb1, 05c628a | Containment held at write time without following symlinks; names differing only by case refused |
-| R-032 | Fixed | c6dd2b6, 1a82c02 | Year 9999 periods validate; a sweep of 8 years by 41 forms raises nothing but validation errors |
+| R-032 | Fixed | c6dd2b6, 1a82c02 | Year 9999 periods validate; a sweep of 8 years by 36 forms raises nothing but validation errors |
 | R-033 | Owner decision 7 | none | Limits unchanged. `?` in cron fields is wrong against standard cron and Quartz; the lead recommends removing it |
 | R-034 | Fixed in the ADR | fe43fa2 | ADR 0035: identical bytes are seen with no age test |
 | R-035 | Fixed | 92b44b1, 897cd99, 3d669b9, abf1d7c | Records and DESIGN corrected |

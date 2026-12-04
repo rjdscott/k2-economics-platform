@@ -20,7 +20,8 @@ quotes still split the command. Deny rules are defence in depth; the server-side
 
 Bypasses inherent to prefix matching (review R-003, re-review R-030), which only the
 ruleset stops:
-- another spelling of the program: `/usr/bin/git push --force`, `sh -c '...'`,
+- another spelling of the program (an absolute path was refused live on 2.1.336, but the
+  documentation does not promise it): `sh -c '...'`,
   `python3 -c` with `subprocess`, `exec`, `eval`, `xargs` with flags, a Makefile recipe or
   script that runs the command, `git push --exec=<cmd>`;
 - shell expansion the matcher does not perform: ANSI-C quoting (`git $'config' ...`, run
