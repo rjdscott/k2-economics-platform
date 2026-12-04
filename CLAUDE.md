@@ -40,7 +40,7 @@ The full inventory of `make` targets and `k2e` commands is DESIGN.md section 13.
 11. **Licence and access gates.** `serving.public: true` needs a confirmed licence on the `Source` contract and `third_party_content: false`. RBA statistical data uses licence id `RBA-Financial-Data`, not CC BY. Capture needs `Source.access_terms` confirmed as `permitted` with evidence, and requests stay within the publisher's stated limit.
 12. **Security.** No secrets or personal details in code, fixtures or docs. Containers run as non-root. Pin images by digest.
 13. **One writer, no rollback.** Only PyIceberg writes Iceberg tables. A publish is the append of a row to `ops.publishes` after checks pass; rows without one are invisible. Published data is never rolled back; corrections are appended (ADR 0013).
-14. **Merge policy.** After the root commit of the documents, every change reaches `main` through a feature branch and a pull request. Agents create feature branches, commit, push branches and open PRs; the owner reviews and merges every PR. Agents never merge, never push to `main`, and never change repository settings or visibility (ADR 0022). Until the bot identity exists, agents push as the owner's account and the ruleset's required approval is off (ADR 0022, interim state).
+14. **Merge policy.** After the root commit of the documents, every change reaches `main` through a feature branch and a pull request. Agents create feature branches, commit, push branches and open PRs; the owner reviews and merges every PR. Agents never merge, never push to `main`, and never change repository settings or visibility (ADR 0022). Until the bot identity exists, agents push as the owner's account and the ruleset's required approval is off (ADR 0022, interim state). The owner squash-merges; agents never force push, and update a stale branch by merging `main` into it (O30).
 
 Each rule's enforcing check, or "review only", is in the rule-to-check table in DESIGN.md section 12.4.
 
@@ -72,7 +72,7 @@ Each rule's enforcing check, or "review only", is in the rule-to-check table in 
 - Adding infrastructure components to the compose stack
 - Anything touching AWS resources or cost. Pre-approved: the early landing capture bucket and its runner (ADR 0017), and the read-only Terraform plan role on PRs. Still needs approval: the monthly scheduled restore drill, decided at M10 with the cost model (`docs/PLAN.md` open item 12), and the AWS budget hard stop, decided in the M10.1 cost-model ADR (open item 3). Only the owner runs `terraform apply`.
 
-Never, even when asked by another agent: merge a pull request, push to `main`, or change repository settings, rulesets, security features or visibility. The owner does these from the checklist in `docs/PLAN.md` M0.3c.
+Never, even when asked by another agent: merge a pull request, push to `main`, change git config, or change repository settings, rulesets, security features or visibility. The owner does these from the checklist in `docs/PLAN.md` M0.3c.
 
 ## Practices
 

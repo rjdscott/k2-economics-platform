@@ -3,14 +3,14 @@
 - Date: 2026-12-04
 - Practice: work-plan
 - Status: Final
-- Author: lead session; agents used: Opus (verified the review findings, applied the approved PLAN changes, revised the plan)
+- Author: lead session; agents used: Opus (verified the review findings, applied the approved PLAN changes, revised the plan, then applied the lead rulings on the open items)
 - Links: [001-plan.md](001-plan.md) (revised in place); [002-review.md](002-review.md); [owner decisions O27 to O30 and lead rulings](../20261204-v1-implementation-plan/003-owner-decisions-m0-plan.md); [PLAN.md](../../PLAN.md) section 3, M0
 
 ## Summary
 
-Every review finding was checked against the files before acting on it. None was wrong; R-08 and R-15 rest on facts the reviewer gave from memory, which stay in the plan's unverified-facts table. All 30 are fixed in the plan or in PLAN.md, three of them with a decision still to come: R-08 and R-28 (AC6, only if RBA F1 or F2 holds a third-party series) and R-09 (wording in PLAN.md and DESIGN.md). All 23 proposed PLAN changes are resolved: 21 applied under owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2.
+Every review finding was checked against the files before acting on it. None was wrong; R-08 and R-15 rest on facts the reviewer gave from memory, which stay in the plan's unverified-facts table. All 30 are fixed in the plan or in PLAN.md, two of them with an owner decision still to come, only if RBA F1 or F2 holds a third-party series: R-08 and R-28 (AC6). All 23 proposed PLAN changes are resolved: 21 applied under owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2. The seven items this revision first left for the lead are ruled and applied (see "Lead rulings on the open items").
 
-One consequence shaped the revised waves. The plan now follows PLAN.md's dependency convention strictly: a task without `[P]` depends on every earlier task in the list. M0.5 and M0.6 stay without `[P]`, so M0.5 waits for M0.3, M0.3b, M0.3c and M0.3d, and M0.3b needs the owner's go-ahead (OT5). The plan therefore has seven waves instead of five, M0.5 and M0.6 are each one PR again, and marking M0.5 `[P]` is listed under "Needs lead decision".
+One consequence shaped the waves. The plan follows PLAN.md's dependency convention strictly: a task without `[P]` depends on every earlier task in the list. The first revision kept M0.5 and M0.6 without `[P]`, so M0.5 waited for M0.3, M0.3b, M0.3c and M0.3d, and through M0.3b for the owner's go-ahead (OT5), which gave seven waves. The lead then marked M0.5 and M0.6 `[P]`, so the plan has six waves and OT5 blocks only M0.3b and, through it, M1. M0.5 and M0.6 stay one PR each.
 
 The plan's owner tasks are renamed OT1 to OT9 (O1 to O7 in the reviewed draft, plus two new ones), because "O4" and the like already name owner decisions in PLAN.md section 6.
 
@@ -26,11 +26,11 @@ The plan's owner tasks are renamed OT1 to OT9 (O1 to O7 in the reviewed draft, p
 | R-06 | major | Fixed (lead ruling 3) | Plan working rule "No publisher requests before confirmed terms"; M0.9a order (nothing requested or recorded before the contracts record OT1); M0.11 from documentation; PLAN M0.9 and M0.11 |
 | R-07 | major | Fixed (lead ruling 4) | Plan M0.9b: authored from published documentation, nothing copied verbatim, reviewer checks against the cited documentation; M0.8b rejects a synthetic fixture with recorded response headers |
 | R-08 | major | Fixed (lead ruling 5); AC6 contingency needs owner | OT1 covers each series in F1 and F2; M0.8a has no column filter; M0.8b rejects an RBA table whose `Source` row names another party; M0.9a stops for such a table; owner task OT9 |
-| R-09 | major | Fixed in the plan (lead ruling 6); PLAN and DESIGN wording needs lead decision | Plan S3 section, "Ask before" and risks. PLAN M0 "Risks and fallbacks" and the DESIGN section 4 spike table still say "adopt dbt v2 catalogs"; not in the approved changes, so not edited |
+| R-09 | major | Fixed (lead ruling 6 and open-item ruling 2) | Plan S3 section, "Ask before" and risks; PLAN M0 "Risks and fallbacks" and M0.15; DESIGN section 4 spike table. dbt v2 catalogs are evidence only, never an agent fallback |
 | R-10 | major | Fixed (lead ruling 7) | Plan M0.3b: deny patterns, including `gh api` writes and push variants, tested against sample commands; M0.3d `test_every_gh_call_uses_get` |
 | R-11 | major | Fixed (O29) | PLAN M0.3c and open item 9; plan owner tasks. Not verified that the ruleset is applied |
 | R-12 | major | Fixed (O27) | Verified locally: the repository's `user.email` and the root commit's author and committer are GitHub noreply addresses. Plan working rule "Commit identity". The reviewer's extra suggestion, GitHub's account option to block pushes that expose a private email, is not part of O27 and is left to the owner |
-| R-13 | major | Fixed | YAML library added in M0.2a, and M0.0 precedes M0.2 (PLAN convention); M0.2b is scripts only; M0.12 waits for all of M0.2, so `image-check` exists for its proof; M0.6 depends on every earlier task, M0.4b included |
+| R-13 | major | Fixed | YAML library added in M0.2a, and M0.0 precedes M0.2 (PLAN convention); M0.2b is scripts only; M0.12 waits for all of M0.2, so `image-check` exists for its proof; M0.6 needs M0.5, which needs all of M0.4, M0.4b included |
 | R-14 | minor | Fixed | Plan working rule "Lint before CI exists"; M0.2a merges first in wave 2 |
 | R-15 | minor | Fixed | Plan M0.2a: each hook seeded in a scratch git repository, run at its own stage; M0.2b seeds `dependency-adr-check` with a base ref |
 | R-16 | minor | Fixed | Plan M0.17 and PLAN M0.17 (change 9 condition): `spikes.yml` limited to the S5 directory and `workflow_dispatch`, removed by the gate PR |
@@ -49,7 +49,7 @@ The plan's owner tasks are renamed OT1 to OT9 (O1 to O7 in the reviewed draft, p
 | R-29 | minor | Fixed | Plan M0.3.2 `pull_request` types include `edited`; M0.2b notes |
 | R-30 | minor | Fixed, in a later wave than proposed | Plan M0.3 split into M0.3.1 (security workflows) and M0.3.2 (CI skeleton). Both sit in wave 4, not wave 2, because PLAN M0.3 depends on all of M0.2 |
 
-Verdict counts: 30 fixed, 0 judged wrong, 0 not applied. Three carry a decision still to come: R-08 and R-28 (owner, only if OT1 finds a third-party series in RBA F1 or F2) and R-09 (lead, wording outside the plan).
+Verdict counts: 30 fixed, 0 judged wrong, 0 not applied. Two carry a decision still to come: R-08 and R-28 (owner, only if OT1 finds a third-party series in RBA F1 or F2).
 
 ## Proposed PLAN changes
 
@@ -67,7 +67,7 @@ Verdict counts: 30 fixed, 0 judged wrong, 0 not applied. Three carry a decision 
 | 10 | `clean-checkout` has no task | Applied: M0.3 names the job; its check now reads "`clean-checkout` fails below the floor" | PLAN M0.3 |
 | 11 | Check dependency review on pull requests for AC9 | Dropped (O28); replaced per lead ruling 2: dependency review also runs on push to `main`, and the task stops and reports if the action does not support it. AC9 unchanged | PLAN M0.3 |
 | 12 | Add `licence.redistribution` | Applied: `permitted` or `not_permitted` | PLAN M0.4, M0.8; DESIGN 5.2, 15 |
-| 13 | Classify `Source` changes | Applied per lead ruling 1: `archetype`, `licence.id`, the redistribution flag or access terms major; documentation fields patch; anything else minor | PLAN M0.6; DESIGN 5.7 |
+| 13 | Classify `Source` changes | Applied per lead ruling 1: `archetype`, `licence.id`, the redistribution flag or access terms major; documentation fields patch; anything else minor. Refined by open-item ruling 3: `confirmed_on` and `evidence` are documentation fields | PLAN M0.6; DESIGN 5.7 |
 | 14 | Third publisher's `Source` contract in M9 | Applied with the reviewer's addition: M0.10b research `Needs: nothing`; its synthetic fixture moves to M0.9; its contract is written in M9.4 | PLAN M0.9, M0.10b |
 | 15 | `k2e-core` unused in M0 | Applied: M1.1 creates it | PLAN M0.1 |
 | 16 | No ADR covers the YAML library | Applied: new M0.0 (ADR 0028), with the reviewer's note on transitive PyYAML | PLAN M0.0, section 2 |
@@ -99,25 +99,34 @@ DESIGN.md (smallest matching edits; no change to the tri-temporal schema or any 
 
 `docs/adr/README.md`: a "Reserved numbers" paragraph listing 0028 to 0033, and the definition-of-done line allows a reserved number (change 19's condition). No Accepted ADR body was edited.
 
-## Needs lead decision
+## Lead rulings on the open items
 
-1. **M0.5 `[P]`.** M0.5 and M0.6 keep their PLAN status without `[P]`, so M0.5 waits for M0.3, M0.3b, M0.3c and M0.3d, and through M0.3b for OT5. Marking M0.5 `[P] Needs: M0.0, M0.4` would move the contracts chain from wave 5 to wave 3. M1 still waits for M0.3b, because it needs all of M0.0 to M0.9.
-2. **S3 fallback wording (R-09).** PLAN M0 "Risks and fallbacks" ("S3: adopt dbt v2 catalogs if they passed the comparison") and the DESIGN section 4 spike table ("If it fails: Adopt dbt v2 catalogs ...") contradict rule 13 and lead ruling 6. Suggested wording: "S3: if it fails, the spike record says so and the owner decides; dbt v2 catalogs writing Iceberg would be a second writer and amend rule 13".
-3. **Lead ruling 1 and M1.6.** "A change to access terms is major" makes M1.6's re-read of `abs` and `rba` access terms (a new `confirmed_on`) a major contract change, which is an "Ask before" item. Suggested: treat `confirmed_on` and `evidence` of `licence` and `access_terms` as documentation fields (patch).
-4. **Reading of lead ruling 3.** The plan reads "a request to a publisher" as a request to its data, API or structure endpoints. Reading published documentation and terms pages for `/research` (M0.10, M0.10b, M0.11, M0.9b) is treated as allowed; otherwise M0.10b could never run, since the third publisher's contract arrives in M9. Please confirm.
-5. **Synthetic structure source.** PLAN M0.9 and DESIGN 12.5 say synthetic fixtures are built from the publisher's "published structure message". Under lead ruling 3 no agent fetches one from OECD, BIS or the third publisher in M0, so M0.9b works from published documentation. Confirm, or have a person supply the structure details.
-6. **Accepted ADR wording, not edited.** ADR 0006 lists `licence = {id, url, confirmed, confirmed_on, evidence}` without `redistribution`; ADR 0001 says spike results take the next free number. Neither blocks work. An amending ADR can make them exact if wanted.
-7. **CLAUDE.md, outside `docs/`, not edited.** Its "Never" line does not mention force push (O30), and rule 14 does not mention squash merge. The deny rules (M0.3b) and the plan's working rules cover both meanwhile.
+The first revision left seven items for the lead. The lead ruled on all seven, and each ruling is applied in one further commit on this branch.
 
-## Still open for the owner
+| # | Open item | Ruling | Where it landed |
+|---|---|---|---|
+| 1 | M0.5 waited, through the PLAN convention, for M0.3, M0.3b, M0.3c, M0.3d and so for OT5 | M0.5 is `[P] Needs: M0.0, M0.4`; M0.6 gets its true dependencies, `[P] Needs: M0.3, M0.5`, so the contracts path does not wait on the review-enforcement tasks | PLAN M0.5, M0.6 and the first M0 graph (M0.3b and M0.3d now lead straight to M1); PLAN M0.0's note on when the YAML library enters. Plan: task table, working rules "Starting work" and "Shared files", wave schedule and its first graph, OT5, risks, M0.5 details, "Proposed changes to PLAN.md" |
+| 2 | S3 fallback wording (R-09) said "adopt dbt v2 catalogs" | If S3 fails, the spike record says so and the owner decides; dbt writing Iceberg would break rule 13 and is not a fallback agents may adopt. The dbt v2 catalogs comparison stays, as evidence only, in the spike sandbox | PLAN M0 "Risks and fallbacks" and M0.15; DESIGN section 4 spike table; plan S3 E3 |
+| 3 | A new `confirmed_on` made M1.6's re-read of access terms a major change, an "Ask before" item | `confirmed_on` and `evidence` in a `Source` `licence` or `access_terms` block are documentation fields (patch); `access_terms.automated_access` and `access_terms.max_requests_per_hour` stay major | DESIGN 5.7; PLAN M0.6 and M1.6; plan M0.6 test cases |
+| 4 | Reading of lead ruling 3 | Confirmed: "a request to a publisher" means its data, API and structure endpoints. Reading documentation and terms pages for `/research` is allowed, at human pace | Plan working rule "No publisher requests before confirmed terms" |
+| 5 | Synthetic fixtures were said to be built from a "published structure message" | Built from the publisher's published documentation of the format and from the SDMX standard itself, not from a fetched structure message unless that publisher's licence permits redistribution | PLAN M0.9, and M0.8's sidecar wording to match; DESIGN 12.5; plan working rule and M0.9b |
+| 6 | Accepted ADRs 0006 and 0001 carry stale wording | Both stay as they are; recorded below as known stale wording | "Still open" below |
+| 7 | CLAUDE.md lacked O30 and git config | Rule 14 gains one sentence for O30 (the owner squash-merges; agents never force push and update a stale branch by merging `main`); the "Never" line gains "change git config". Nothing else in CLAUDE.md changes | CLAUDE.md rule 14 and the "Never" line |
 
-- OT1 (ABS and RBA terms, and the F1 and F2 series check) and OT5 (go-ahead for `.claude/settings.json`), both asked for early; OT2 and OT4 before the gate.
+The waves after ruling 1: M0.5 joins wave 4; M0.6, M0.8b and S1 form wave 5; M0.9a, M0.9b and S2 to S4 form wave 6; then the gate.
+
+## Still open
+
+- OT1 (ABS and RBA terms, and the F1 and F2 series check) and OT5 (go-ahead for `.claude/settings.json`, which now blocks only M0.3b and, through it, M1), both asked for early; OT2 and OT4 before the gate.
 - Conditional: OT8 (S3 stand-in ADR, if MinIO has no maintained image) and OT9 (S3 spike failure; AC6 if RBA has no clean table; AC9 if dependency review cannot run on push).
 - Optional, from R-12: GitHub's account setting that blocks pushes exposing a private email.
+- Known stale wording in Accepted ADRs, left as they are (open-item ruling 6), to be fixed by the next ADR that amends each: ADR 0006 lists `licence = {id, url, confirmed, confirmed_on, evidence}` without `redistribution` (DESIGN 5.2 and 15 have it); ADR 0001 says spike results take the next free number, while they take the numbers reserved in `docs/adr/README.md`.
+- The same stale synthetic-fixture wording that open-item ruling 5 fixed in PLAN and DESIGN remains, outside that ruling's scope, in Accepted ADR 0027 and in CLAUDE.md rule 7 ("built from the publisher's published schema or structure message"). Neither was edited: ADR 0027 is Accepted, and ruling 7 allowed no other CLAUDE.md change. For the lead: fix CLAUDE.md rule 7 in a later change, and ADR 0027 in the next ADR that amends it.
 
 ## Verification
 
 - Each finding was checked against PLAN.md, DESIGN.md, CLAUDE.md, the ADRs and the plan before acting; R-12 was also checked against the local git configuration and the root commit.
 - The changed Mermaid blocks (PLAN.md section 2 and the two M0 graphs; 001-plan.md's two graphs) were rendered with a Mermaid CLI already cached on this machine, with no download.
 - No em-dashes or en-dashes in the files touched; task ids and section references touched were checked to resolve.
+- After the open-item rulings, the same checks were re-run on every changed file (PLAN.md, DESIGN.md, CLAUDE.md, this file and 001-plan.md), and the changed Mermaid blocks (PLAN.md's first M0 graph and both of 001-plan.md's graphs) were rendered again.
 - Not verified, because they need network access: whether the O29 ruleset is applied, whether the dependency review action accepts push events, MinIO's image status, the RBA F1 and F2 series sources, Claude Code's deny-rule pattern syntax, and how GitHub renders the diagrams.

@@ -36,11 +36,11 @@ Demo (PLAN section 2): `make bootstrap && make up && make ci`, then `make repo-c
 - **Branch and PR (O17, O30).** One task or split part, one branch, one PR. Agents branch, commit, push branches and open PRs. The owner reviews and squash-merges every PR, so the PR title becomes the commit on `main` and must be a Conventional Commit. Agents never merge, never push to `main`, never change repository settings, rulesets or visibility, and create no AWS resources. Until the bot identity exists, agents push as the owner's account (O19).
 - **No force push (O30).** Agents never force push, with any flag. A stale branch is updated by merging `main` into it. Work stacked on an open dependency PR stays local and unpushed until the dependency merges; it is then moved onto `main` with `git rebase --onto main <dependency branch>` and pushed for the first time, so it never needs a force push. A check that needs a red run gets its own throwaway branch and draft PR, which the agent closes afterwards.
 - **Commit identity (O27).** Commits use the repository's local git identity, already set to the owner's GitHub noreply address. Agents never change git config, global or local. No commit, file, fixture or PR body carries an email address.
-- **No publisher requests before confirmed terms (lead rulings 3 to 5).** No agent sends a request to a publisher's data, API or structure endpoints, and no real publisher bytes are recorded, even locally, until the owner has confirmed that publisher's licence and access terms in its `Source` contract. In M0 that happens only for ABS and RBA, inside M0.9a, after OT1. Reading a publisher's published documentation and terms pages for a `/research` record is not such a request (this reading is the lead's to confirm, see 003-revisions.md). Synthetic fixtures are authored by us: they follow the publisher's documented structure, and no publisher file, structure messages included, is copied verbatim unless that publisher's licence permits redistribution (ruling 4). A table with any third-party series is never committed (ruling 5).
+- **No publisher requests before confirmed terms (lead rulings 3 to 5).** No agent sends a request to a publisher's data, API or structure endpoints, and no real publisher bytes are recorded, even locally, until the owner has confirmed that publisher's licence and access terms in its `Source` contract. In M0 that happens only for ABS and RBA, inside M0.9a, after OT1. Reading a publisher's published documentation and terms pages for a `/research` record is not such a request and is allowed, at human pace: page by page, with no crawling and no bulk download (lead ruling on the open items, 003-revisions.md). Synthetic fixtures are authored by us from the publisher's published documentation of the format and from the SDMX standard itself, not from a fetched structure message, and no publisher file is copied verbatim, unless that publisher's licence permits redistribution (ruling 4). A table with any third-party series is never committed (ruling 5).
 - **Test first.** The named test is committed failing before the implementation. Tests never hit the network: hook environments are installed by `make bootstrap`, the fixture recorder is tested with a fake fetcher, and `make repo-check` is tested on recorded responses.
-- **Starting work.** A task starts when its PLAN dependencies are merged; every part of a split task waits for the PLAN task's dependencies, so the waves below follow PLAN.md as revised. Under the PLAN convention a task without `[P]` (M0.2, M0.3, M0.5, M0.6) depends on every earlier task in the list.
+- **Starting work.** A task starts when its PLAN dependencies are merged; every part of a split task waits for the PLAN task's dependencies, so the waves below follow PLAN.md as revised. Under the PLAN convention a task without `[P]` (M0.2, M0.3) depends on every earlier task in the list; M0.5 and M0.6 are `[P]` (lead ruling on the open items), so the contracts chain does not wait for the review-enforcement tasks.
 - **Lint before CI exists (R-14).** M0.2a merges first in wave 2. Until M0.3.2 merges, each PR description pastes the output of `make lint` (before M0.2a: `uv run ruff check`, `uv run ruff format --check` and `uv run mypy --strict`), and the reviewer agent re-runs it.
-- **Shared files.** `uv.lock` is regenerated with `uv lock` after merging `main`, never hand-merged. Every `docs/**/LOG.md` is append-only; `.gitattributes` (M0.1) sets `merge=union` on them, which helps local merges only, because GitHub's merge ignores merge drivers and wave 1 runs before M0.1 lands; a LOG conflict is resolved by hand when `main` is merged into the branch, keeping both rows (R-20). The `Makefile`, `k2e_cli/main.py`, `.pre-commit-config.yaml`, `ci.yml` and the root `pyproject.toml` have at most one editor per wave, with one exception: in wave 4, M0.3d and M0.12 add different `Makefile` targets, and whichever merges second merges `main` and keeps both.
+- **Shared files.** `uv.lock` is regenerated with `uv lock` after merging `main`, never hand-merged. Every `docs/**/LOG.md` is append-only; `.gitattributes` (M0.1) sets `merge=union` on them, which helps local merges only, because GitHub's merge ignores merge drivers and wave 1 runs before M0.1 lands; a LOG conflict is resolved by hand when `main` is merged into the branch, keeping both rows (R-20). The `Makefile`, `k2e_cli/main.py`, `.pre-commit-config.yaml`, `ci.yml` and the root `pyproject.toml` have at most one editor per wave, with one exception: in wave 4, M0.3d and M0.12 add different `Makefile` targets, and whichever merges second merges `main` and keeps both. A task that edits one of these files also waits for the file's previous editor to merge.
 - **ADR numbers.** Reserved so parallel PRs never collide, and listed in `docs/adr/README.md`: 0028 YAML library (M0.0), 0029 S5 result, 0030 S1 result, 0031 S2 result, 0032 S3 result, 0033 S4 result. Any other ADR, such as an S3 stand-in ADR from the pre-M0.12 research, takes the next free number (0034 onward). A reserved number that ends up unused stays unused.
 - **ADR status lines (R-19).** Each result-ADR PR edits only the status lines its outcome changes. After the owner's acceptance comment on that PR (OT4), its agent sets the status, removes the `Accepted when:` line and appends the `docs/adr/LOG.md` row before the owner merges. The gate PR updates the status sentence in DESIGN section 4 and the M0 spike sentence in `docs/spikes/README.md`.
 - **Agents.** Opus for design-heavy tasks (contracts, observability, hygiene, synthetic fixtures, spikes), Sonnet for mechanical and research tasks. A reviewer agent runs `/peer-review` on every PR before the owner reads it.
@@ -70,16 +70,16 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 | M0.3.2 | CI skeleton: `ci.yml`, coverage floor, dependency scan, Renovate and pnpm policy | 4 | Agent (Sonnet) | M0.2 |
 | M0.3d | `make repo-check` | 4 | Agent (Sonnet) | M0.2, M0.3c |
 | M0.12 | Compose core stack | 4 | Agent (Sonnet) | M0.2; pre-M0.12 result |
-| M0.5 | `k2e contracts lint` | 5 | Agent (Opus) | every earlier task: M0.0 to M0.4 |
+| M0.5 | `k2e contracts lint` | 4 | Agent (Opus) | M0.0, M0.4; follows M0.2b on `.pre-commit-config.yaml` |
+| M0.6 | `k2e contracts build` and `diff`; the `contracts` CI job | 5 | Agent (Opus) | M0.3, M0.5 |
+| M0.8b | Fixture hygiene and precondition | 5 | Agent (Opus) | M0.8a; M0.4, M0.5 |
 | M0.13 | Spike S1, write path | 5 | Agent (Opus) | M0.11, M0.12 |
-| M0.6 | `k2e contracts build` and `diff`; the `contracts` CI job | 6 | Agent (Opus) | every earlier task: M0.0 to M0.5 |
-| M0.8b | Fixture hygiene and precondition | 6 | Agent (Opus) | M0.8a; M0.4, M0.5 |
+| M0.9a | ABS and RBA Source contracts and real fixtures | 6 | Agent (Sonnet); records only after OT1 | M0.5, M0.8 |
+| M0.9b | Synthetic fixtures: OECD, BIS, third publisher | 6 | Agent (Opus) | M0.5, M0.8, M0.10b |
 | M0.14 | Spike S2, write-audit-publish | 6 | Agent (Opus) | M0.13 |
 | M0.15 | Spike S3, dbt write path | 6 | Agent (Opus) | M0.13 |
 | M0.16 | Spike S4, Airflow footprint | 6 | Agent (Opus) | M0.12, M0.13 |
-| M0.9a | ABS and RBA Source contracts and real fixtures | 7 | Agent (Sonnet); records only after OT1 | M0.5, M0.8 |
-| M0.9b | Synthetic fixtures: OECD, BIS, third publisher | 7 | Agent (Opus) | M0.5, M0.8, M0.10b |
-| Gate | `/gate` M0, then `/retro` | after 7 | Lead; owner runs `make repo-check` | all tasks; OT1, OT2, OT4 |
+| Gate | `/gate` M0, then `/retro` | after 6 | Lead; owner runs `make repo-check` | all tasks; OT1, OT2, OT4 |
 
 ### Task details
 
@@ -187,14 +187,14 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 - Files: `ops/compose/compose.yaml` (images pinned by digest, `user:` set, healthchecks, Lakekeeper migrate step), `ops/compose/postgres-init.sql`, `Makefile` (`up`, `down`), `.env.example` (placeholder credentials only), the test.
 - Proves done: `make up && uv run pytest tests/integration/test_core_stack_healthy.py && make down`; `make lint` passes, so `image-check` (M0.2b, already merged) accepts the compose file (R-13).
 
-**M0.5 `k2e contracts lint`.** Branch `feat/m0-5-contracts-lint`. One PR: the split no longer buys parallelism, because PLAN M0.5 waits for every earlier task.
+**M0.5 `k2e contracts lint`.** Branch `feat/m0-5-contracts-lint`. One PR: every rule needs the loader, so a split buys no parallelism.
 - Failing test first: `tests/contracts/test_lint.py::test_valid_set_passes` and `::test_invalid_file_fails[<file>]`, one file per rule in `tests/contracts/invalid/`, each named after its expected error code: schema violation; unresolved reference; duplicate alias; calendar id not a source id; calendar entry naming an undeclared dataset of that source; non-IANA timezone; `serving.public: true` without a confirmed source licence; `serving.public: true` with `third_party_content: true`; source `rba` without licence id `RBA-Financial-Data`; `access_terms.automated_access` not `permitted`; access terms without `evidence` or `confirmed_on`; `politeness` above `max_requests_per_hour`; product `{as}.{alias}` not declared by its dataset; product input naming an unknown dataset.
 - Not here: the DESIGN 5.6 rules PLAN M0.5 defers to M4.4 and M6.1, product licence propagation included (R-21).
 - Files: `packages/k2e-contracts/src/k2e_contracts/{loader,lint}.py`, `packages/k2e-contracts/pyproject.toml` (the YAML library, ADR 0028), `packages/k2e-cli/src/k2e_cli/main.py` (`k2e contracts lint`), `.pre-commit-config.yaml` (`k2e contracts lint` hook), `tests/contracts/test_lint.py`, `tests/contracts/valid/`, `tests/contracts/invalid/`.
 - Proves done: `uv run pytest tests/contracts && uv run k2e contracts lint && make lint`.
 
 **M0.6 `k2e contracts build` and `diff`, and the `contracts` job.** Branch `feat/m0-6-contracts-build-diff`. One PR, like M0.5.
-- Failing test first: `packages/k2e-contracts/tests/test_diff.py::test_classify[<case>]`, table-driven: key dimension added, removed, reordered or recoded: major; changed type: major (R-22); removed alias or series: major; changed code mapping (`maps_to` or the source mapping), which is how the tool sees a changed code meaning: major (R-22); new series, alias, optional attribute or codelist entry: minor; description, label text, tag, calendar entry: patch; `Source` `archetype`, `licence.id`, `licence.redistribution` or `access_terms`: major; `Source` documentation fields: patch; any other `Source` field: minor (lead ruling 1, DESIGN 5.7). `::test_diff_fails_on_under_bump` runs the command against a temporary local git repository. `packages/k2e-contracts/tests/test_build.py::test_build_writes_manifest`, `::test_build_leaves_committed_schema_unchanged`.
+- Failing test first: `packages/k2e-contracts/tests/test_diff.py::test_classify[<case>]`, table-driven: key dimension added, removed, reordered or recoded: major; changed type: major (R-22); removed alias or series: major; changed code mapping (`maps_to` or the source mapping), which is how the tool sees a changed code meaning: major (R-22); new series, alias, optional attribute or codelist entry: minor; description, label text, tag, calendar entry: patch; `Source` `archetype`, `licence.id`, `licence.redistribution`, `access_terms.automated_access` or `access_terms.max_requests_per_hour`: major; `Source` documentation fields, `confirmed_on` and `evidence` in `licence` and `access_terms` included: patch; any other `Source` field: minor (lead ruling 1 and the ruling on the open items, DESIGN 5.7). `::test_diff_fails_on_under_bump` runs the command against a temporary local git repository. `packages/k2e-contracts/tests/test_build.py::test_build_writes_manifest`, `::test_build_leaves_committed_schema_unchanged`.
 - Files: `packages/k2e-contracts/src/k2e_contracts/{diff,build}.py` (build loads and resolves all contracts, writes `build/manifest.json` and `contracts/schema/`; no other generators), `packages/k2e-cli/src/k2e_cli/main.py` (`k2e contracts build`, `k2e contracts diff --base <ref>`), `Makefile` (`contracts-check`: lint, build, `git diff --exit-code contracts/schema`, diff against `origin/main`; joins `ci`), `.github/workflows/ci.yml` (job `contracts`, checkout with `fetch-depth: 0`, R-04), the tests.
 - Proves done: `uv run pytest packages/k2e-contracts && make contracts-check`; the PR's `contracts` check is green. The seeded under-bump runs at the gate (AC3).
 
@@ -213,7 +213,7 @@ Task ids keep the PLAN ids. A split task takes a letter (M0.2a, M0.2b); where PL
 
 **M0.9b Synthetic fixtures for OECD, BIS and the third publisher.** Branch `test/m0-9b-synthetic-sdmx-fixtures`.
 - Failing test first: `tests/contracts/test_golden_synthetic.py::test_synthetic_fixtures_present[oecd|bis|<third>]` (data and structure, `synthetic: true`, structure source named in the sidecar).
-- Files: `tests/fixtures/golden/{oecd,bis,<third>}/` (authored by us: the dataflow, dimension ids and codes that parsing needs, taken from each publisher's published documentation, with made-up values and made-up labels and descriptions; `ATTRIBUTION.md` names the documented structure and says the values are made up), the test.
+- Files: `tests/fixtures/golden/{oecd,bis,<third>}/` (authored by us: the dataflow, dimension ids and codes that parsing needs, taken from each publisher's published documentation of the format and from the SDMX standard itself, never from a fetched structure message, with made-up values and made-up labels and descriptions; `ATTRIBUTION.md` names the documented structure and says the values are made up), the test.
 - Notes: no request to OECD, BIS or the third publisher (ruling 3): none has a confirmed `Source` contract in M0. Nothing is copied verbatim from a publisher file (ruling 4); the reviewer agent checks this against the cited documentation, because hygiene cannot. M9.4's `make test-private` catches drift from the real format.
 - Proves done: `uv run pytest tests/contracts`.
 
@@ -233,7 +233,7 @@ Already done or decided: O27 (git identity; the local email and the root commit 
 | OT2 | Apply runbook 001 (the full checklist), adding each required check after its job's first green run | AC8 (`make repo-check`) at the gate | Everything; the O29 ruleset and, from M0.3b, the deny rules guard `main` |
 | OT3 | Review and squash-merge every PR (O17, O30) | Each wave start | Work ahead locally on stacked branches, first pushed after the dependency merges |
 | OT4 | Accept ADR 0028, the result ADRs 0029 to 0033, and the status changes of 0003, 0004, 0008 and 0016, by review comment on the PR that carries each | AC11 at the gate | Nothing waits: S2 to S4 need S1's code, not its acceptance |
-| OT5 | Give the M0.3b agent a direct go-ahead, in its session, to write `.claude/settings.json` (ruling 7) | M0.3b, and through the PLAN convention M0.5, M0.6, M0.8b, M0.9 and M1 | Waves 2 to 4 |
+| OT5 | Give the M0.3b agent a direct go-ahead, in its session, to write `.claude/settings.json` (ruling 7) | M0.3b, and through it M1 | Everything else in M0, the contracts and fixtures chain included |
 | OT6 | Approve any spike timebox extension | That extension only | At the end of the timebox the spike is recorded as fail |
 | OT7 | Choose the `CODE_OF_CONDUCT.md` enforcement contact without an email address (O20) | Nothing | M0.3c ships with "contact the maintainer through GitHub" |
 | OT8 | Accept the S3 stand-in ADR, if the pre-M0.12 research finds MinIO unmaintained (ruling 9) | M0.12 | Waves 2 and 3 |
@@ -246,15 +246,14 @@ Already done or decided: O27 (git identity; the local email and the root commit 
 | 1 | M0.0, M0.1, M0.3c, M0.10, M0.10b, M0.11, M0.17 (S5), pre-M0.12 | Now. Nothing from the owner |
 | 2 | M0.2a (merges first), M0.3b, M0.4a, M0.7, M0.8a | M0.0 and M0.1 merged; M0.3b also needs OT5 |
 | 3 | M0.2b, M0.4b | M0.2a and M0.4a merged |
-| 4 | M0.3.1, M0.3.2, M0.3d, M0.12 | M0.2b merged, so M0.2 is complete; M0.3d also needs M0.3c; M0.12 also needs pre-M0.12 (and OT8 if a replacement was chosen) |
-| 5 | M0.5, M0.13 (S1) | M0.5: M0.3.1, M0.3.2, M0.3b, M0.3d and M0.4b merged. S1: M0.11 and M0.12 merged |
-| 6 | M0.6, M0.8b, M0.14 (S2), M0.15 (S3), M0.16 (S4) | M0.5 merged (M0.6, M0.8b); M0.13 merged (S2 to S4) |
-| 7 | M0.9a, M0.9b | M0.8b merged; M0.9a records only after OT1; M0.9b also needs M0.10b |
+| 4 | M0.3.1, M0.3.2, M0.3d, M0.12, M0.5 | M0.2b merged, so M0.2 is complete; M0.3d also needs M0.3c; M0.12 also needs pre-M0.12 (and OT8 if a replacement was chosen); M0.5 needs M0.4b (PLAN) and follows M0.2b on `.pre-commit-config.yaml` |
+| 5 | M0.6, M0.8b, M0.13 (S1) | M0.6: M0.3.1, M0.3.2 and M0.5 merged. M0.8b: M0.5 merged. S1: M0.11 and M0.12 merged |
+| 6 | M0.9a, M0.9b, M0.14 (S2), M0.15 (S3), M0.16 (S4) | M0.8b merged (M0.9a, M0.9b); M0.9a records only after OT1; M0.9b also needs M0.10b; M0.13 merged (S2 to S4) |
 | Gate | `/gate`, `/retro` | All merged; OT2 and OT4 done |
 
 One-editor-per-wave files: `Makefile` (M0.2a; M0.3d and M0.12, the one exception; M0.6), `k2e_cli/main.py` (M0.8a, M0.5, M0.6), `.pre-commit-config.yaml` (M0.2a, M0.2b, M0.5), `ci.yml` (M0.3.2, M0.6), root `pyproject.toml` (M0.1, M0.2a, M0.3.2).
 
-Repository, tooling and contract tasks. Arrows are PLAN dependencies, drawn to the split parts; subgraphs are waves.
+Repository, tooling and contract tasks. Arrows are PLAN dependencies, drawn to the split parts; the dashed arrow is the shared-file order; subgraphs are waves.
 
 ```mermaid
 flowchart LR
@@ -278,11 +277,9 @@ flowchart LR
     T031["M0.3.1 Security workflows"]
     T032["M0.3.2 CI skeleton"]
     T3D["M0.3d make repo-check"]
-  end
-  subgraph W5["Wave 5"]
     T05["M0.5 contracts lint"]
   end
-  subgraph W6["Wave 6"]
+  subgraph W5["Wave 5"]
     T06["M0.6 contracts build and diff"]
     T08B["M0.8b Fixture hygiene"]
   end
@@ -301,11 +298,11 @@ flowchart LR
   T02B --> T032
   T02B --> T3D
   T3C --> T3D
-  T031 --> T05
-  T032 --> T05
-  T03B --> T05
-  T3D --> T05
+  T00 --> T05
   T04B --> T05
+  T02B -.->|".pre-commit-config.yaml"| T05
+  T031 --> T06
+  T032 --> T06
   T05 --> T06
   T05 --> T08B
   T08A --> T08B
@@ -324,7 +321,7 @@ flowchart LR
     S5["M0.17 S5 property-testing compiled SQL"]
   end
   T02B["M0.2b Local hooks, wave 3"]
-  T08B["M0.8b Fixture hygiene, wave 6"]
+  T08B["M0.8b Fixture hygiene, wave 5"]
   subgraph W4["Wave 4"]
     T12["M0.12 Compose core stack"]
   end
@@ -335,12 +332,10 @@ flowchart LR
     S2["M0.14 S2 write-audit-publish"]
     S3["M0.15 S3 dbt write path"]
     S4["M0.16 S4 Airflow footprint"]
-  end
-  OT1["Owner OT1: confirm ABS and RBA terms"]
-  subgraph W7["Wave 7"]
     T09A["M0.9a ABS and RBA contracts and real fixtures"]
     T09B["M0.9b Synthetic OECD, BIS and third publisher"]
   end
+  OT1["Owner OT1: confirm ABS and RBA terms"]
   A3["ADR 0003 Airflow"]
   A4["ADR 0004 Iceberg, Lakekeeper, DuckDB"]
   A8["ADR 0008 Quality and WAP"]
@@ -391,7 +386,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 - Question: can dbt-duckdb 1.11 read Iceberg and stage rows to Parquet for a PyIceberg commit, and how do dbt v2 catalogs compare?
 - E1. `spikes/YYYYMMDD-s3-dbt-write-path/run.sh` runs `dbt build` on a spike-local project whose model reads the S1 table through DuckDB's iceberg attach and writes staged rows to Parquet with the `external` materialisation; exit 0.
 - E2. A prototype publish script appends the staged Parquet with PyIceberg; a DuckDB read of the new snapshot equals the staged rows.
-- E3. The same flow is attempted with dbt v2 catalogs (`catalogs.yml` on Lakekeeper); the outcome, versions, engine, licence and what it needed are recorded either way.
+- E3. As evidence only, the same flow is attempted with dbt v2 catalogs (`catalogs.yml` on Lakekeeper), confined to the spike sandbox and its throwaway tables; the outcome, versions, engine, licence and what it needed are recorded either way.
 - Expected: `run.sh` exits 0 when E1 and E2 pass and E3's outcome is recorded.
 - If E1 or E2 fails: the spike record says so, ADR 0032 stays Proposed, and the owner decides (lead ruling 6). dbt writing Iceberg through dbt v2 catalogs would be a second writer and break rule 13, so it is not a fallback agents may adopt, whatever E3 shows (R-09).
 
@@ -418,7 +413,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 | The root commit is already public without a licence | Code is all rights reserved until `LICENSE` lands | M0.3c is wave 1 and should merge first |
 | A seeded secret in the gitleaks test trips push protection or a scanner | Blocked push or a false leak report | Seed assembled at run time from fragments, written to a temporary path, never committed |
 | Owner review throughput bounds every wave | Milestone stalls on merges | Small PRs; reviewer agent first; local stacking; OT1 and OT5 asked for early |
-| OT5 not given | M0.3b waits, and by the PLAN convention M0.5 onward and M1 wait | Ask at the start of wave 2; a lead decision could mark M0.5 `[P]` (003-revisions.md) |
+| OT5 not given | M0.3b waits, and M1 with it | Ask at the start of wave 2; the contracts and fixtures chain does not wait, because M0.5 and M0.6 are `[P]` |
 | `make lint` with prettier rewrites the Markdown docs | Large unrelated diffs in PLAN and DESIGN | Markdown excluded from prettier (M0.2a) |
 | Required checks added before their jobs exist | No PR can merge | Runbook 001: add each check after its first green run |
 | CodeQL default setup enabled alongside `codeql.yml` | Advanced workflow results rejected | Runbook 001: default setup off |
@@ -428,7 +423,7 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 | Spike prerequisites (Docker on the agent's machine, network for images and packages) missing | S1 to S4 and M0.12 cannot run | Lead confirms before wave 4; spikes run where Docker is available |
 | S1 or S2 fails | ADR 0004 or 0008 amended | Fallbacks in PLAN risks, recorded in the result ADRs; an S1 fallback sends S2 to S4 charters back for review |
 | S3 fails | ADR 0016 cannot be accepted | Spike record says so; the owner decides (ruling 6); dbt v2 catalogs are not an agent fallback |
-| A spike overruns its 2-day timebox | Waves 6 and 7 slip | Stop and record fail; extension only with OT6 |
+| A spike overruns its 2-day timebox | Wave 6 and the gate slip | Stop and record fail; extension only with OT6 |
 | RBA F1 or F2 holds a third-party series | No real RBA fixture; AC6 fails as written | Table not committed (ruling 5); owner decides AC6 (OT9) |
 | Hand-made synthetic fixtures drift from the real formats | M2 parse tests pass on wrong shapes | Built from published documentation; `make test-private` from M2.3 and M9.4 catches drift |
 | `dependency-adr-check` cannot see the PR description locally, or a corrected description does not rerun it | Local and CI results differ; a stale red check | Local fallback to branch commit messages (M0.2b); `edited` in the `pull_request` types (M0.3.2) |
@@ -498,8 +493,4 @@ Each spike runs with `/spike`: the charter `docs/spikes/YYYYMMDD-sN-slug/001-cha
 
 ## Proposed changes to PLAN.md
 
-The 23 changes this plan first proposed are resolved: 21 applied by owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2 (record: [003-revisions.md](003-revisions.md)). Still unapplied, for the lead:
-
-1. **M0.5 waits on unrelated tasks.** Without `[P]`, M0.5 depends on M0.3, M0.3b (and so on OT5), M0.3c and M0.3d. Marking it `[P] Needs: M0.0, M0.4` would start the contracts chain in wave 3 and take OT5 off the path to M0.8b and M0.9, though M1 still waits for M0.3b.
-2. **S3 fallback wording.** PLAN M0 "Risks and fallbacks" and the DESIGN section 4 spike table still say "adopt dbt v2 catalogs if they passed the comparison", which lead ruling 6 and rule 13 rule out.
-3. **`Source` access-terms dates.** Under lead ruling 1, M1.6's re-read of `abs` and `rba` access terms (a new `confirmed_on`) is a major change, an "Ask before" item. Treating `confirmed_on` and `evidence` as documentation fields would make it a patch.
+The 23 changes this plan first proposed are resolved: 21 applied by owner decision O28, change 13 applied per lead ruling 1, and change 11 dropped and replaced per lead ruling 2. The three this revision added (M0.5 and M0.6 `[P]`, the S3 fallback wording, `confirmed_on` and `evidence` as documentation fields) were ruled by the lead and applied. Record: [003-revisions.md](003-revisions.md). Nothing is pending.
