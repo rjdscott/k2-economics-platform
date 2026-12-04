@@ -68,6 +68,25 @@ def test_pr_title_checked() -> None:
     assert lint("--title", "wip(core): not a type").returncode != 0
 
 
+@pytest.mark.xfail(strict=True, reason="review R-012, fixed in the next commit")
+def test_git_generated_subjects_pass_locally_not_as_titles(tmp_path: Path) -> None:
+    # Review R-012: `git revert` and `git commit --fixup` write these; the squash merge drops
+    # them, so they pass locally, while the title, which reaches main, stays strict.
+    msg = tmp_path / "MSG"
+    for subject in [
+        'Revert "feat(core): add a thing"',
+        "fixup! fix(core): on topic",
+        "squash! docs: a note",
+        "amend! feat: a thing",
+    ]:
+        msg.write_text(subject + "\n")
+        assert lint(str(msg)).returncode == 0, subject
+        assert lint("--title", subject).returncode != 0, subject
+    for subject in ['Revert "not conventional"', "fixup! not conventional"]:
+        msg.write_text(subject + "\n")
+        assert lint(str(msg)).returncode != 0, subject
+
+
 # Titles written by fork authors (review R-002). None is a valid title, so make stops there.
 HOSTILE_TITLES = [
     'x"; touch {canary}; "',  # closes the recipe's double quotes
