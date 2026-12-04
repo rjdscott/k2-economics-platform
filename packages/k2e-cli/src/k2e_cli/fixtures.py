@@ -1,10 +1,16 @@
 """Record a golden fixture: fetch, trim, scrub headers, write payload plus sidecar (DESIGN 12.5).
 
 The core (`record_fixture`) is pure apart from the writes it makes under the golden root; the
-fetcher is injected, so tests never touch the network. Invariants: only `https` URLs without
-credentials are fetched (`checked_url`); the body read is capped; only allowlisted response headers reach disk; the payload and
-sidecar paths stay inside the golden root, through no symlink, and are created together and
-exclusively; a file over 1 MB is written only with a stated reason.
+fetcher is injected, so tests never touch the network. Invariants:
+
+- only `https` URLs without credentials are fetched and recorded (`checked_url`), and a
+  redirect is followed only to `https` on the same host;
+- only a 200 response is recorded, and the body read is capped;
+- only allowlisted response headers reach disk, each with one single-line value;
+- a trim copies whole records of the publisher's bytes, never re-serialises them;
+- the payload and sidecar paths stay inside the golden root, through no symlink, and are
+  created together and exclusively;
+- a file over 1 MB (1,000,000 bytes) is written only with a stated reason.
 """
 
 from __future__ import annotations
@@ -27,7 +33,7 @@ from urllib.parse import SplitResult, parse_qsl, urlsplit
 
 REPOSITORY_URL = "https://github.com/rjdscott/k2-economics-platform"  # O20: contact, no email
 MAX_READ_BYTES = 5 * 1024 * 1024
-MAX_FIXTURE_BYTES = 1024 * 1024
+MAX_FIXTURE_BYTES = 1_000_000  # rule 7's "1 MB", decimal: 1,000,000 bytes, not 1 MiB
 MAX_NAME_LENGTH = 128  # the name plus SIDECAR_SUFFIX stays well under the 255-byte name limit
 SIDECAR_SUFFIX = ".sidecar.json"
 HEADER_ALLOWLIST = frozenset(
@@ -55,11 +61,13 @@ class RecordError(Exception):
 
 @dataclass(frozen=True)
 class FetchResult:
-    """What a fetcher returns: status, raw response headers, body (at most the read cap + 1)."""
+    """What a fetcher returns: status, raw response headers, body (at most the read cap + 1),
+    and the URL the body came from after redirects, when the fetcher knows it."""
 
     status: int
     headers: Mapping[str, str]
     body: bytes
+    final_url: str | None = None
 
 
 Fetcher = Callable[[str, str], FetchResult]  # (url, user_agent) -> result
@@ -71,8 +79,20 @@ def user_agent() -> str:
 
 
 def scrub_headers(headers: Mapping[str, str]) -> dict[str, str]:
-    """Keep only allowlisted headers (names lowercased); everything else is dropped."""
-    return {k.lower(): v for k, v in headers.items() if k.lower() in HEADER_ALLOWLIST}
+    """Keep only allowlisted headers (names lowercased); everything else is dropped.
+
+    Invariant: each kept header has one single-line value. Case variants of a name with the
+    same value merge; two values, or a value with a line break (a folded header can carry
+    another header's text), raise RecordError.
+    """
+    kept: dict[str, str] = {}
+    for name, value in headers.items():
+        key = name.lower()
+        if key in HEADER_ALLOWLIST:
+            if "\r" in value or "\n" in value or kept.get(key, value) != value:
+                raise RecordError(f"refusing a folded or multi-valued {key} header")
+            kept[key] = value
+    return kept
 
 
 def checked_url(url: str) -> SplitResult:
@@ -212,12 +232,17 @@ def record_fixture(
 
     agent = user_agent()
     result = fetch(url, agent)
-    if not 200 <= result.status < 300:
+    if result.status != 200:  # 204 has no body and 206 is part of one
         raise RecordError(f"unexpected HTTP status {result.status}")
     if len(result.body) > MAX_READ_BYTES:
         raise RecordError(f"response exceeds the {MAX_READ_BYTES} byte read cap")
+    request = {"method": "GET", "url": url, "user_agent": agent}
+    if result.final_url is not None and result.final_url != url:
+        checked_url(result.final_url)
+        request["final_url"] = result.final_url
 
     body = result.body
+    response_headers = scrub_headers(result.headers)
     trim: dict[str, object] = {}
     params = dict(parse_qsl(parts.query))
     if params:
@@ -225,17 +250,19 @@ def record_fixture(
     if row_filters:
         body = trim_csv(body, row_filters, header_row)
         trim["csv_row_filter"] = {"equals": dict(row_filters), "header_row": header_row}
+        response_headers.pop("content-length", None)  # it gives the untrimmed size
     if not trim:
         trim["method"] = "none"
 
+    size_reason = (size_reason or "").strip() or None
     if len(body) > MAX_FIXTURE_BYTES and not size_reason:
         raise RecordError("fixture exceeds 1 MB; trim further or give --size-reason")
 
     sidecar: dict[str, object] = {
         "source": source,
         "synthetic": False,
-        "request": {"method": "GET", "url": url, "user_agent": agent},
-        "response_headers": scrub_headers(result.headers),
+        "request": request,
+        "response_headers": response_headers,
         "trim": trim,
         "sha256": hashlib.sha256(body).hexdigest(),
         "size_bytes": len(body),
@@ -251,6 +278,9 @@ def record_fixture(
 
 
 class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to `https` on the same host, so no request reaches a host whose
+    access terms were not the ones checked. Each hop is compared with the one before it."""
+
     def redirect_request(
         self,
         req: urllib.request.Request,
@@ -260,15 +290,22 @@ class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
         headers: HTTPMessage,
         newurl: str,
     ) -> urllib.request.Request | None:
-        if urlsplit(newurl).scheme != "https":
+        new = urlsplit(newurl)
+        if new.scheme != "https":
             raise urllib.error.URLError("refusing redirect to a non-https URL")
+        if new.hostname != urlsplit(req.full_url).hostname:
+            raise urllib.error.URLError("refusing redirect to another host")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def urllib_fetcher(url: str, agent: str, timeout: float = 30.0) -> FetchResult:
-    """Real fetcher (stdlib). Sends one GET; reads at most the cap plus one byte."""
+    """Real fetcher (stdlib). Sends one GET; reads at most the cap plus one byte. Raises
+    RecordError for an allowlisted header sent more than once, which a mapping would hide."""
     opener = urllib.request.build_opener(_HttpsOnlyRedirects)
     request = urllib.request.Request(url, headers={"User-Agent": agent}, method="GET")
     with opener.open(request, timeout=timeout) as resp:
+        names = [name.lower() for name in resp.headers]  # every line, repeats included
+        if repeated := sorted({n for n in names if names.count(n) > 1} & HEADER_ALLOWLIST):
+            raise RecordError(f"refusing a multi-valued {', '.join(repeated)} header")
         body: bytes = resp.read(MAX_READ_BYTES + 1)
-        return FetchResult(resp.status, dict(resp.headers.items()), body)
+        return FetchResult(resp.status, dict(resp.headers.items()), body, resp.url)

@@ -7,7 +7,9 @@ from pathlib import Path
 
 from k2e_cli.fixtures import RecordError, parse_row_filters, record_fixture, urllib_fetcher
 
-GOLDEN_ROOT = Path("tests/fixtures/golden")
+# The repository's own directory, whatever the working directory: workspace packages are
+# installed editable, so this file sits at packages/k2e-cli/src/k2e_cli/ in the repository.
+GOLDEN_ROOT = Path(__file__).resolve().parents[4] / "tests" / "fixtures" / "golden"
 # Fail closed: M0.8b adds the contract precondition (confirmed licence and access terms) and
 # replaces this constant with that check. No publisher is contacted before then.
 RECORDING_ENABLED = False
