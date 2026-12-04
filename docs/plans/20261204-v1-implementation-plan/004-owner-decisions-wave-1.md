@@ -18,4 +18,4 @@
 - Each task is built by its own agent on its own local branch in an isolated worktree and is not pushed.
 - The lead merges the task branches into one wave branch (`feat/m0-wave-N`), runs the checks, pushes it and opens one pull request.
 - An independent Opus agent reviews the wave pull request with `/peer-review` before the owner sees it. The owner gets one summary per wave with the verdict and what to look at.
-- Within the pull request each task stays one commit or a short series of Conventional Commits, so a problem in one task can be reverted without the others. The owner squash-merges the wave.
+- Within the pull request each task stays one commit or a short series of Conventional Commits, so the wave branch can be reviewed task by task, and a task can be reverted on the branch before merge. The owner squash-merges the wave, so `main` gets one commit per wave; after merge, one task is undone with a new commit that reverses that task's changes, not with `git revert` of the wave commit (correction after the wave 1 peer review, R-016).
