@@ -1,8 +1,8 @@
 """Record a golden fixture: fetch, trim, scrub headers, write payload plus sidecar (DESIGN 12.5).
 
 The core (`record_fixture`) is pure apart from the writes it makes under the golden root; the
-fetcher is injected, so tests never touch the network. Invariants: only `https` URLs are
-fetched; the body read is capped; only allowlisted response headers reach disk; the payload and
+fetcher is injected, so tests never touch the network. Invariants: only `https` URLs without
+credentials are fetched (`checked_url`); the body read is capped; only allowlisted response headers reach disk; the payload and
 sidecar paths stay inside the golden root, through no symlink, and are created together and
 exclusively; a file over 1 MB is written only with a stated reason.
 """
@@ -23,7 +23,7 @@ from http.client import HTTPMessage
 from importlib.metadata import version
 from pathlib import Path
 from typing import IO
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import SplitResult, parse_qsl, urlsplit
 
 REPOSITORY_URL = "https://github.com/rjdscott/k2-economics-platform"  # O20: contact, no email
 MAX_READ_BYTES = 5 * 1024 * 1024
@@ -45,6 +45,8 @@ HEADER_ALLOWLIST = frozenset(
 )
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# Query parameter names that may carry a credential; a substring match, so it fails closed.
+_CREDENTIAL = re.compile(r"key|token|secret|sig|pass|auth|credential|session|cookie", re.IGNORECASE)
 
 
 class RecordError(Exception):
@@ -71,6 +73,25 @@ def user_agent() -> str:
 def scrub_headers(headers: Mapping[str, str]) -> dict[str, str]:
     """Keep only allowlisted headers (names lowercased); everything else is dropped."""
     return {k.lower(): v for k, v in headers.items() if k.lower() in HEADER_ALLOWLIST}
+
+
+def checked_url(url: str) -> SplitResult:
+    """Refuse a URL that must be neither fetched nor recorded: not `https`, no host, userinfo, or
+    a query parameter whose name looks like a credential (`_CREDENTIAL`).
+
+    Refused, not redacted: the sidecar records exactly the request that was sent, and a request
+    that needs a credential is not one this public repository records (rule 12). The error
+    names the parameter, never its value.
+    """
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise RecordError("only https URLs are recorded")
+    if "@" in parts.netloc:
+        raise RecordError("refusing a URL with userinfo credentials")
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if names := sorted({name for name, _ in query if _CREDENTIAL.search(name)}):
+        raise RecordError(f"refusing credential-like query parameters: {', '.join(names)}")
+    return parts
 
 
 def parse_row_filters(specs: list[str]) -> dict[str, str]:
@@ -162,9 +183,7 @@ def record_fixture(
     overwriting. Returns the payload path. Raises RecordError on any refusal; the name and
     paths are checked before the fetch.
     """
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname:
-        raise RecordError("only https URLs are recorded")
+    parts = checked_url(url)
     payload_path, sidecar_path = _output_paths(root, source, name)
     if payload_path.exists() or sidecar_path.exists():
         raise RecordError(f"{name} already exists; refusing to overwrite")
