@@ -13,3 +13,4 @@ rules:
 # Throwaway spike code is kept as written.
 ignore: |
   spikes/
+  packages/k2e-contracts/tests/examples/
