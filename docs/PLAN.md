@@ -32,7 +32,7 @@ This file turns the design into an ordered list of PR-sized tasks with gates. It
 
 - Task ids look like `M2.4`. A task depends on every earlier task in its milestone unless it is marked `[P]`, in which case it lists `Needs:` and can run in parallel with other unblocked tasks.
 - Test types: unit, property (hypothesis), golden (recorded payloads, syrupy snapshots), contract, integration (testcontainers or compose), dbt, API, e2e (including Playwright), eval.
-- Ids written "O12", "O13" and "O14" are owner decisions recorded in `docs/research/20261204-platform-engineering-best-practices/008-owner-decisions.md`; "O15" to "O26" are owner decisions recorded in `docs/plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md`; "O27" to "O30" are owner decisions recorded in `docs/plans/20261204-v1-implementation-plan/003-owner-decisions-m0-plan.md`; gaps are cited as `research/20261204-platform-engineering-best-practices#G-NN`.
+- Ids written "O12", "O13" and "O14" are owner decisions recorded in `docs/research/20261204-platform-engineering-best-practices/008-owner-decisions.md`; "O15" to "O26" are owner decisions recorded in `docs/plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md`; "O27" to "O30" are owner decisions recorded in `docs/plans/20261204-v1-implementation-plan/003-owner-decisions-m0-plan.md`; "O31" to "O34" in `docs/plans/20261204-v1-implementation-plan/004-owner-decisions-wave-1.md`; "O35" to "O42" in `docs/plans/20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md`; "O43" and "O44" in `docs/plans/20261204-v1-implementation-plan/006-owner-decisions-wave-2-start.md`; gaps are cited as `research/20261204-platform-engineering-best-practices#G-NN`.
 - "Rule N" is CLAUDE.md non-negotiable rule N. "Inv N" is invariant N in DESIGN section 6.5. Ids written "brief O8", "brief T5", "brief Q2", "brief P3", "brief A12" and "brief AM1" cite items of the decision brief and its amendments at `docs/plans/20261204-v1-implementation-plan/001-decision-brief.md`; the same content is recorded in DESIGN.md and ADRs 0013 to 0020. Audit findings are cited only as `audits/YYYYMMDD-slug#ID`, never by a bare id.
 - Commands, make targets and tables used here are defined in DESIGN.md (the command table in section 13; tables in sections 6.1 and 11.5). Appendix A lists the task that introduces each.
 
@@ -52,7 +52,7 @@ This file turns the design into an ordered list of PR-sized tasks with gates. It
 
 | Id | Name | Depends on | Demo | ADRs due |
 |---|---|---|---|---|
-| M0 | Foundations and spikes | none | `make bootstrap && make up && make ci`, then `make repo-check` | 0028 YAML library (M0.0); spike results S1 to S5 as 0029 to 0033 (numbers reserved, section 4); 0003, 0004, 0008, 0016 leave Proposed; 0021 (code licence) already Accepted (O15) |
+| M0 | Foundations and spikes | none | `make bootstrap && make up && make ci`, then `make repo-check` | 0028 YAML library (M0.0); spike results S1 to S6 as 0029 to 0034 (numbers reserved, section 4); 0003, 0004, 0008, 0016 leave Proposed; 0021 (code licence) already Accepted (O15) |
 | M1 | Always-on landing capture | M0.0 to M0.9 only | `uv run k2e landing verify --freshness --integrity` against the capture bucket | None: 0017 (Accepted) is the runner, schedule, Object Lock and landing cost-model decision (brief AM5); a change to it is a new ADR that amends 0017 |
 | M2 | First vertical slice: ABS CPI from landing to an as-of API answer and one chart page | M0 | `make e2e`, then an as-of `curl` on `/v1/series/{key}/observations` | Read-model ADR only if `make bench` misses |
 | M3 | Quality gate, write-audit-publish, publish ledger, events, corrections | M2 | `make e2e && uv run k2e verify publishes` prints 0 | None expected |
@@ -116,14 +116,15 @@ flowchart LR
 14. **M0.10 [P] Archive-availability research.** Needs: nothing. With `/research`: for every v1 and v1.1 input, find usable past vintages (for example ABS previous-release spreadsheets) with licence and evidence. Record under `docs/research/YYYYMMDD-archive-availability/` with a yes or no per dataset. Feeds brief A14 and open item 2.
 15. **M0.10b [P] Third SDMX publisher.** Needs: nothing. With `/research`, recorded under `docs/research/YYYYMMDD-third-sdmx-publisher/`: choose the third SDMX publisher for M9, ECB or Eurostat (O23), whose licence permits redistribution and whose terms permit automated access, with evidence for both. Its synthetic fixture is built in M0.9; its `Source` contract is written when M9.4 onboards it, because lint needs access terms confirmed by a person (O24, `research/20261204-platform-engineering-best-practices#G-01`).
 16. **M0.11 [P] Sizing table.** Needs: nothing. With `/research`, recorded under `docs/research/YYYYMMDD-sizing/`: per input dataset, series count, rows per full payload, vintages per year, projected change-only rows after five years, and the method. Built from published documentation and the synthetic fixtures: no request goes to a publisher before its `Source` contract records confirmed access terms (M0.9), and a figure that needs a full payload is marked as an estimate until then. Feeds S1 partitioning and the M2 benchmark.
-17. **M0.12 [P] Compose core stack.** Needs: M0.2. `ops/compose/compose.yaml`: Postgres 16 (databases `k2e`, `lakekeeper`), MinIO, Lakekeeper; images pinned by digest, non-root, healthchecks; `make up`, `make down`. Test first: integration `test_core_stack_healthy`. Rule 12.
-Spikes M0.13 to M0.17 run with `/spike`, are recorded under `docs/spikes/YYYYMMDD-sN-slug/`, keep only their exit-criteria script (`spikes/YYYYMMDD-sN-slug/`) in the repo, and end in a result ADR written with `/adr` under its reserved number (section 4). M0.12 and the spikes S1 to S4 need Docker on the machine the agent runs on.
+17. **M0.12 [P] Compose core stack.** Needs: M0.2, and ADR 0034 Accepted (M0.18). `ops/compose/compose.yaml`: Postgres 16 (databases `k2e`, `lakekeeper`), the S3 stand-in of ADR 0034, Lakekeeper; images pinned by digest, non-root, healthchecks; `make up`, `make down`. Test first: integration `test_core_stack_healthy`. Rule 12.
+Spikes M0.13 to M0.18 run with `/spike`, are recorded under `docs/spikes/YYYYMMDD-sN-slug/`, keep only their exit-criteria script (`spikes/YYYYMMDD-sN-slug/`) in the repo, and end in a result ADR written with `/adr` under its reserved number (section 4). M0.12 and the spikes S1 to S4 and S6 need Docker on the machine the agent runs on; S6 runs on its own throwaway stack.
 
-18. **M0.13 [P] Spike S1, write path.** Needs: M0.11, M0.12. Timebox 2 days. Exit: `spikes/YYYYMMDD-s1-slug/run.py` creates a partitioned, sorted table with PyIceberg in Lakekeeper on MinIO, appends twice with `k2e.*` snapshot summary properties, reads both snapshots through DuckDB attached to the REST catalog (by snapshot id and by timestamp) and asserts equality with the Arrow input and the summary round-trip. Result ADR.
+18. **M0.13 [P] Spike S1, write path.** Needs: M0.11, M0.12. Timebox 2 days. Exit: `spikes/YYYYMMDD-s1-slug/run.py` creates a partitioned, sorted table with PyIceberg in Lakekeeper on the S3 stand-in of ADR 0034, appends twice with `k2e.*` snapshot summary properties, reads both snapshots through DuckDB attached to the REST catalog (by snapshot id and by timestamp) and asserts equality with the Arrow input and the summary round-trip. Result ADR.
 19. **M0.14 [P] Spike S2, write-audit-publish.** Needs: M0.13. Timebox 2 days. Exit: script writes to a branch, reads the audit snapshot from DuckDB by snapshot id, fast-forwards `main`, records what happens when another commit lands on `main` first, and exercises Lakekeeper ref support. Fallback: no branches; rows land on `main` but stay invisible until their ledger row is appended, which is the publish act either way (brief AM1). Result ADR.
 20. **M0.15 [P] Spike S3, dbt write path.** Needs: M0.13. Timebox 2 days. Exit: a dbt-duckdb 1.11 model reads an Iceberg table and stages rows to Parquet, and a prototype `k2e publish` commits them with PyIceberg; as evidence only, the same task is attempted with dbt v2 catalogs, confined to the spike sandbox. Result ADR; with S5, decides whether 0016 leaves Proposed (brief AM6).
 21. **M0.16 [P] Spike S4, Airflow footprint.** Needs: M0.12, M0.13. Timebox 2 days. Exit: core stack plus Airflow 3.4 (api-server, scheduler, dag-processor, LocalExecutor, no triggerer because v1 has no deferrable sensors) runs a DAG doing the S1 append and read; `spikes/YYYYMMDD-s4-slug/measure.sh` samples `docker stats` and reports peak memory under 4 GB. This evidence is enough to accept ADR 0003; `make e2e` has no content yet, so M5 re-measures and a failure there reopens 0003. Result ADR.
 22. **M0.17 [P] Spike S5, property-testing compiled dbt SQL.** Needs: nothing; spike code has its own environment. Timebox 2 days. Exit: a prototype `as_of` macro compiled by dbt and run by hypothesis on in-memory DuckDB matches a naive Python replay over at least 200 examples in under 60 seconds on a CI runner. The runner is `.github/workflows/spikes.yml`, triggered only by changes to the S5 spike directory and by `workflow_dispatch`, and removed after the M0 gate. Result ADR fixes example counts for PR and nightly profiles.
+23. **M0.18 [P] Spike S6, S3 stand-in tournament.** Needs: nothing; its own throwaway stack, before M0.12 exists. Timebox 2 days. Exit: one unchanged script, `spikes/YYYYMMDD-s6-slug/run.py`, run against each candidate store on a spike-local stack (candidate, Postgres, Lakekeeper; images pinned by digest), creates a Lakekeeper warehouse with vended credentials, writes with PyIceberg, creates branch `audit` and moves `main` to it, reads the rows back with DuckDB, and checks conditional puts, versioning and Object Lock directly against the store; each image's digest, non-root user, health endpoint, arm64 availability and peak memory are recorded; the real-S3-only option is assessed on paper with no AWS resource (O37). Result ADR 0034, which the owner accepts before M0.12.
 
 **Task dependencies.** Arrows follow the Conventions rule: a task without [P] depends on every earlier task in the milestone (drawn with the fewest arrows that imply it), and a [P] task depends only on its `Needs:`. The foundation tasks:
 
@@ -167,7 +168,7 @@ flowchart LR
   T09 -.-> M1
 ```
 
-M0.0, M0.1, M0.3c, M0.10, M0.10b, M0.11 and M0.17 need nothing. The spikes, and the Proposed ADR each one decides (DESIGN section 4):
+M0.0, M0.1, M0.3c, M0.10, M0.10b, M0.11, M0.17 and M0.18 need nothing. The spikes, and the Proposed ADR each one decides (DESIGN section 4):
 
 ```mermaid
 flowchart LR
@@ -178,10 +179,14 @@ flowchart LR
   S3["M0.15 S3 dbt write path [P]"]
   S4["M0.16 S4 Airflow footprint [P]"]
   S5["M0.17 S5 property-testing compiled SQL [P]"]
+  S6["M0.18 S6 S3 stand-in tournament [P]"]
+  A34["ADR 0034 Local object store"]
   A3["ADR 0003 Airflow"]
   A4["ADR 0004 Iceberg, Lakekeeper, DuckDB"]
   A8["ADR 0008 Quality and WAP"]
   A16["ADR 0016 dbt owns silver and gold"]
+  S6 -.->|"decides"| A34
+  A34 -->|"Accepted before"| T12
   T11 --> S1
   T12 --> S1
   S1 --> S2
@@ -542,7 +547,7 @@ flowchart LR
 - Runbooks (DESIGN section 11.4) are written when their scenario first exists (repository settings in M0, capture gap and landing restore in M1, source drift in M2, blocked vintage and correction in M3, adding a source in M4, unaudited publish, rebuild mismatch, late release and API SLO burn in M7, restore drill and host saturation in M10) and are exercised in M11.
 - The README is kept true at every gate ("How to use this file", Gates); `CHANGELOG.md` is written by release-please and checked with `/changelog` (DESIGN section 12.4).
 - Guides, in the four forms of DESIGN section 12.6: onboarding (M4), writing a product (M6), first as-of query, backtesting, coming from ALFRED or SDMX, and reference (M8), operating the platform (M11).
-- ADRs that parallel PRs will write take numbers reserved in the milestone's work plan, so they never collide, and the reservation is listed in `docs/adr/README.md`. M0 reserves 0028 (YAML library, M0.0) and 0029 to 0033 (results of S5, S1, S2, S3 and S4). Other ADRs take the next free number. `adr-lint` keeps MADR headings and statuses valid.
+- ADRs that parallel PRs will write take numbers reserved in the milestone's work plan, so they never collide, and the reservation is listed in `docs/adr/README.md`. M0 reserves 0028 (YAML library, M0.0), 0029 to 0033 (results of S5, S1, S2, S3 and S4) and 0034 (result of S6). Other ADRs take the next free number. `adr-lint` keeps MADR headings and statuses valid.
 
 **Security and supply chain**
 
@@ -584,7 +589,7 @@ Invariants are DESIGN section 6.5; measures are the success measures in DESIGN s
 
 ## 6. Decision log
 
-Owner decisions, all dated 2026-12-04. O1 to O11 are in the decision brief; O12 to O14 are in `docs/research/20261204-platform-engineering-best-practices/008-owner-decisions.md`; O15 to O26 are in `docs/plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md`; O27 to O30 are in `docs/plans/20261204-v1-implementation-plan/003-owner-decisions-m0-plan.md`.
+Owner decisions, all dated 2026-12-04. O1 to O11 are in the decision brief; O12 to O14 are in `docs/research/20261204-platform-engineering-best-practices/008-owner-decisions.md`; O15 to O26 are in `docs/plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md`; O27 to O30 are in `docs/plans/20261204-v1-implementation-plan/003-owner-decisions-m0-plan.md`; O31 to O34 are in `docs/plans/20261204-v1-implementation-plan/004-owner-decisions-wave-1.md`; O35 to O42 are in `docs/plans/20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md`; O43 and O44 are in `docs/plans/20261204-v1-implementation-plan/006-owner-decisions-wave-2-start.md`.
 
 | Id | Decision | Recorded in |
 |---|---|---|
@@ -618,6 +623,20 @@ Owner decisions, all dated 2026-12-04. O1 to O11 are in the decision brief; O12 
 | O28 | The 21 PLAN changes proposed by the M0 work plan and agreed by its reviewer are approved, with the reviewer's conditions on changes 6, 9, 19 and 21; change 11 is dropped; change 13 is ruled by the lead | This plan (M0, sections 2 and 4, M1, M4.4, M6.1); DESIGN sections 4, 5.2, 5.7 and 15; `docs/adr/README.md`; `docs/plans/20261204-m0-foundations-and-spikes/003-revisions.md` |
 | O29 | The owner applies a minimal ruleset on `main` now: require a pull request, block force pushes, restrict deletions; the full checklist follows in M0.3c | This plan (M0.3c, open item 9) |
 | O30 | The owner squash-merges pull requests; agents never force push, and update a stale branch by merging `main` into it | This plan (principle 9, M0.3c); M0 work plan, working rules |
+| O31 | One-time permission: the lead session squash-merged pull request 1 on the owner's instruction; the owner still merges every other pull request | Decision record only (one-time) |
+| O32 | One-time permission: the lead session applied squash merging only and ruleset `main-minimal` on `main` on the owner's instruction; agents still never change repository settings | `docs/runbooks/001-repository-settings.md` |
+| O33 | The owner approves `.claude/settings.json` deny rules for force push, pushes to `main`, `gh pr merge`, GitHub API writes and `git config` changes (M0.3b) | `.claude/settings.json`; this plan (M0.3b) |
+| O34 | One pull request per wave, not per task, replacing the M0 work plan's one branch and pull request per task | M0 work plan, waves |
+| O35 | ABS needs at most one fetch a day, so the ABS fallback poll becomes daily | ADR 0035 (Proposed) |
+| O36 | After the owner confirms ABS terms, a small spike checks that old CPI and Labour Force release files are complete and parseable; the owner then decides where archive ingest goes, and the plan does not change until then | Wave 1 findings (`docs/plans/20261204-m0-foundations-and-spikes/004-wave-1-findings.md`); no plan change until the spike reports |
+| O37 | The local S3 stand-in is decided by research and a tournament of candidates, with real S3 only weighed seriously alongside; the owner decides from the tournament record | This plan (M0.18); spike S6; ADR 0034 (Proposed) |
+| O38 | The removed bytecode file stays reachable in pull request 2's history, and pull request 2 is squash-merged as it is | Decision record only |
+| O39 | The owner enables private vulnerability reporting before merging pull request 2 | Decision record only; carried out under O44 |
+| O40 | Waves 2 to 6 keep full rigor: an independent review that re-runs everything, fixes, a re-review, then the owner merges | M0 work plan, waves; `docs/reviews/` |
+| O41 | After the owner merges a wave, the lead starts the next wave without asking, stopping only for owner decisions (AWS, cost, invariants, licences, repository settings, ADR acceptance) | Decision record only |
+| O42 | Commits carry no co-author trailer and, from then on, no email address in their messages; the email test's allowlist is empty; pushed history is never rewritten | `tests/repo/test_tracked_files.py` |
+| O43 | ADR 0028 (ruamel.yaml) and ADR 0029 (50 examples per property on pull requests, 1,000 nightly, mutants nightly) are accepted | ADRs 0028 and 0029; `docs/adr/LOG.md` |
+| O44 | One-time permission: the lead session enabled private vulnerability reporting on the owner's instruction, after pull request 2 merged with it still off; agents still never change repository settings | Decision record only (one-time) |
 
 ## 7. Open items for the owner
 
