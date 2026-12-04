@@ -151,6 +151,31 @@ def test_non_https_refused_before_fetch(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
+    "url",
+    [
+        "https://user:SECRET@192.0.2.1/a.csv",
+        "https://SECRET@192.0.2.1/a.csv",
+        "https://example.test/a.csv?api_key=SECRET",
+        "https://example.test/a.csv?startPeriod=2024&ACCESS_TOKEN=SECRET",
+        "https://example.test/a.csv?X-Amz-Signature=SECRET",
+        "https://example.test/a.csv?password=SECRET",
+        "https://example.test/a.csv?auth=SECRET",
+        "https://example.test/a.csv?client_secret=SECRET",
+        "https://example.test/a.csv?Credential=SECRET",
+    ],
+)
+def test_url_with_credentials_is_refused_before_fetch(tmp_path: Path, url: str) -> None:
+    """R-007: sidecars are committed to a public repository, so a URL carrying userinfo or a
+    credential-like query parameter is refused, not recorded, and the error does not echo it."""
+    fetch = FakeFetcher()
+    with pytest.raises(RecordError, match="credential") as info:
+        rec(tmp_path, url=url, fetch=fetch)
+    assert "SECRET" not in str(info.value)
+    assert fetch.calls == []
+    assert not (tmp_path / "abs").exists()
+
+
+@pytest.mark.parametrize(
     "name",
     [
         "../x",
