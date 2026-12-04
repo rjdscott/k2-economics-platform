@@ -17,11 +17,12 @@ Rules that need more than one contract (references, the licence gate, calendar i
 must be source ids) belong to `k2e contracts lint` (M0.5), not here.
 """
 
+import ipaddress
 import re
 from collections import Counter
 from collections.abc import Mapping
 from contextlib import suppress
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
@@ -32,6 +33,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    PlainSerializer,
     StrictBool,
     StrictInt,
     UrlConstraints,
@@ -76,21 +78,35 @@ _DURATION = re.compile(
 
 
 def _iso_duration(value: object) -> object:
-    """Keep an ISO 8601 duration as written: `P1M` is a month, not a fixed number of days."""
-    if isinstance(value, str) and _DURATION.fullmatch(value):
+    """Keep a positive ISO 8601 duration as written: `P1M` is a month, not a fixed number of
+    days. A zero duration (`PT0S`, `P0D`) is refused: no timeout, overlap or cadence is zero."""
+    if isinstance(value, str) and _DURATION.fullmatch(value) and re.search("[1-9]", value):
         return value
-    raise ValueError(f"must be an ISO 8601 duration such as PT30S, PT24H or P1M, got {value!r}")
+    raise ValueError(
+        f"must be a positive ISO 8601 duration such as PT30S, PT24H or P1M, got {value!r}"
+    )
+
+
+_DECIMAL = re.compile(r"-?[0-9]{1,26}(?:\.[0-9]{1,12})?")
 
 
 def _exact_decimal(value: object) -> object:
-    """Take a string, an int or a Decimal. Refuse a float or a bool (ADR 0028)."""
+    """Take a string, an int or a Decimal that fits the storage type decimal(38,12): at most 26
+    integer digits and 12 places, written without exponent, spaces or underscores. Refuse a
+    float or a bool (ADR 0028)."""
     if isinstance(value, float | bool):
         # ValueError, not TypeError: pydantic reports only ValueError as a validation error.
         raise ValueError(  # noqa: TRY004
             f'must be an exact decimal written as a quoted string, such as "0.5", got {value!r}; '
             "an unquoted YAML decimal is a float and may already have lost digits (ADR 0028)"
         )
-    return value
+    # A Decimal is checked in fixed point, so a value this model dumped validates again.
+    text = format(value, "f") if isinstance(value, Decimal) else str(value)
+    if isinstance(value, Decimal | int | str) and _DECIMAL.fullmatch(text):
+        return value
+    raise ValueError(
+        f'must be an exact decimal that fits decimal(38,12), such as "0.5", got {value!r}'
+    )
 
 
 def _is_day(text: str) -> bool:
@@ -101,21 +117,97 @@ def _is_day(text: str) -> bool:
     return True
 
 
-_PERIOD = re.compile(r"[0-9]{4}(?:-(?:0[1-9]|1[0-2])(?:-[0-9]{2})?|-[ASTQMWD][0-9]{1,3})?")
+# A year from 0001, then an ISO month or day, or an SDMX reporting period in its range.
+_PERIOD = re.compile(
+    r"(?!0000)[0-9]{4}(?:-(?:0[1-9]|1[0-2])(?:-[0-9]{2})?"
+    r"|-A1|-S[12]|-T[1-3]|-Q[1-4]|-M(?:0[1-9]|1[0-2])|-W(?:0[1-9]|[1-4][0-9]|5[0-3])"
+    r"|-D(?:00[1-9]|0[1-9][0-9]|[12][0-9]{2}|3[0-5][0-9]|36[0-6]))?"
+)
+_MONTHS_IN = {"A": 12, "S": 6, "T": 4, "Q": 3, "M": 1}
+
+
+def _period_span(period: str) -> tuple[date, date]:
+    """The days a period matching `_PERIOD` covers, as [start, end). Raises ValueError for a
+    day, ISO week or day of the year that the year does not have."""
+    year, rest = int(period[:4]), period[5:]
+    if len(rest) == 5:  # YYYY-MM-DD
+        start = date.fromisoformat(period)
+        return start, start + timedelta(days=1)
+    kind, number = ("M", rest) if rest[:1].isdigit() else (rest[:1] or "A", rest[1:] or "1")
+    if kind == "W":
+        start = date.fromisocalendar(year, int(number), 1)
+        return start, start + timedelta(weeks=1)
+    if kind == "D":
+        start = date(year, 1, 1) + timedelta(days=int(number) - 1)
+        if start.year != year:
+            raise ValueError(f"{year} has no day {number}")
+        return start, start + timedelta(days=1)
+    first = (int(number) - 1) * _MONTHS_IN[kind]  # months of the year before the period
+    end = first + _MONTHS_IN[kind]
+    return date(year, first + 1, 1), date(year + end // 12, end % 12 + 1, 1)
 
 
 def _period(value: object) -> object:
-    """An SDMX period: ISO year, month or day, or a reporting period such as 2025-Q3.
+    """An SDMX period: ISO year, month or day, or a reporting period such as 2025-Q3, that
+    exists (no 2025-Q5, 2025-02-30 or week 53 of a 52-week year).
 
     An unquoted ISO date loads as a date and is kept as its ISO string.
     """
     if isinstance(value, date) and not isinstance(value, datetime):
         return value.isoformat()
-    if isinstance(value, str) and _PERIOD.fullmatch(value) and (len(value) != 10 or _is_day(value)):
-        return value
+    if isinstance(value, str) and _PERIOD.fullmatch(value):
+        with suppress(ValueError):
+            _period_span(value)
+            return value
     raise ValueError(
         f"must be a period such as 2025, 2025-09, 2025-Q3 or 2025-09-30, got {value!r}"
     )
+
+
+_CRON_FIELDS: tuple[tuple[int, int, tuple[str, ...]], ...] = (
+    (0, 59, ()),  # minute
+    (0, 23, ()),  # hour
+    (1, 31, ()),  # day of month
+    (1, 12, ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")),
+    (0, 7, ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")),  # 0 and 7 are Sunday
+)
+
+
+def _cron_value(text: str, low: int, high: int, names: tuple[str, ...]) -> int | None:
+    if re.fullmatch("[0-9]{1,2}", text):
+        number = int(text)
+    elif text.upper() in names:
+        number = names.index(text.upper()) + low
+    else:
+        return None
+    return number if low <= number <= high else None
+
+
+def _cron_field(field: str, low: int, high: int, names: tuple[str, ...]) -> bool:
+    for item in field.split(","):
+        span, slash, step = item.partition("/")
+        if slash and not re.fullmatch("[1-9][0-9]?", step):
+            return False
+        if span in ("*", "?"):
+            continue
+        first, _, last = span.partition("-")
+        start = _cron_value(first, low, high, names)
+        end = _cron_value(last or first, low, high, names)
+        if start is None or end is None or start > end:
+            return False
+    return True
+
+
+def _cron(value: object) -> object:
+    """A five-field cron expression: minute, hour, day of month, month, day of week. Each field
+    is `*`, `?` or a list of values and ranges within the field's bounds, each item with an
+    optional `/step`; months and weekdays may be named. Presets such as `@daily` are refused."""
+    fields = value.split(" ") if isinstance(value, str) else []
+    if len(fields) == len(_CRON_FIELDS) and all(
+        _cron_field(field, *bounds) for field, bounds in zip(fields, _CRON_FIELDS, strict=True)
+    ):
+        return value
+    raise ValueError(f"must be a five-field cron expression such as '0 */6 * * *', got {value!r}")
 
 
 def _month_day(value: object) -> object:
@@ -153,18 +245,43 @@ def _repeated(items: list[str]) -> list[str]:
     return sorted(item for item, count in Counter(items).items() if count > 1)
 
 
+def _unique(items: list[str]) -> list[str]:
+    """For a list that is a set: each item at most once."""
+    if repeated := _repeated(items):
+        raise ValueError(f"listed more than once: {repeated}")
+    return items
+
+
+def _named_host(url: AnyUrl) -> AnyUrl:
+    """No userinfo, which could carry a credential, and a host name, not an IP address."""
+    if url.username is not None or url.password is not None:
+        raise ValueError("must not carry userinfo (a user name or password)")
+    try:
+        ipaddress.ip_address((url.host or "").strip("[]"))
+    except ValueError:
+        return url
+    raise ValueError("must name a host, not an IP address")
+
+
 # A source code in a series key, percent-encoded (DESIGN 6.2), and a dataset id.
 _CODE = r"(?:[A-Za-z0-9_~-]|%[0-9A-F]{2})+"
 _DATASET = r"[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*"
+# An SDMX key filter: positions joined by `.`, each empty (any code) or SDMX ids joined by `+`.
+_SDMX_CODES = r"(?:[A-Za-z0-9_@$-]+(?:\+[A-Za-z0-9_@$-]+)*)?"
+_SDMX_KEY = re.compile(rf"{_SDMX_CODES}(?:\.{_SDMX_CODES})*")
 
 Text = Annotated[str, Field(min_length=1), AfterValidator(_not_blank)]
 SemVer = Annotated[str, Field(pattern=r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")]
 SourceId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$"), AfterValidator(_not_reserved)]
 LicenceId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9.+-]*$")]
-HttpsUrl = Annotated[AnyUrl, UrlConstraints(allowed_schemes=["https"], host_required=True)]
+HttpsUrl = Annotated[
+    AnyUrl,
+    UrlConstraints(allowed_schemes=["https"], host_required=True),
+    AfterValidator(_named_host),
+]
 Day = Annotated[date, BeforeValidator(_iso_date)]
 Duration = Annotated[str, BeforeValidator(_iso_duration)]
-PositiveInt = Annotated[StrictInt, Field(gt=0)]
+PositiveInt = Annotated[StrictInt, Field(gt=0, le=2**31 - 1)]  # fits a 32-bit integer
 Archetype = Literal["sdmx", "rba_table", "apra_xlsx"]  # ADR 0007; apra_xlsx captures from M1
 DatasetId = Annotated[str, Field(pattern=rf"^{_DATASET}$")]
 KeyCodes = Annotated[str, Field(pattern=rf"^{_CODE}(?:\.{_CODE})*$")]
@@ -184,10 +301,15 @@ FlowRef = Annotated[
     ),
 ]
 ScopeKey = Annotated[str, Field(pattern=r"^\S+$")]
-Cron = Annotated[str, Field(pattern=r"^[0-9A-Za-z*/,?-]+(?: [0-9A-Za-z*/,?-]+){4}$")]
+Cron = Annotated[str, BeforeValidator(_cron)]
 Period = Annotated[str, BeforeValidator(_period)]
 MonthDay = Annotated[str, BeforeValidator(_month_day)]
-ExactDecimal = Annotated[Decimal, BeforeValidator(_exact_decimal)]
+# Dumped in fixed point ("0.000000000001", not pydantic's "1E-12"), so a dump validates again.
+ExactDecimal = Annotated[
+    Decimal,
+    BeforeValidator(_exact_decimal),
+    PlainSerializer(lambda value: format(value, "f"), return_type=str, when_used="json"),
+]
 Threshold = Annotated[ExactDecimal, Field(ge=0)]
 LocalTime = Annotated[datetime, BeforeValidator(_local_time)]
 # The shape of an IANA zone name; whether the zone exists needs the zone database (lint).
@@ -243,7 +365,7 @@ class AccessTerms(_Model):
 class Politeness(_Model):
     max_requests_per_minute: PositiveInt
     timeout: Duration
-    max_retries: Annotated[StrictInt, Field(ge=0)]
+    max_retries: Annotated[StrictInt, Field(ge=0, le=10)]
 
 
 class Source(Header):
@@ -269,9 +391,19 @@ class Periods(_Model):
     from_: Period | None = Field(default=None, alias="from")
     to: Period | None = None
 
+    @model_validator(mode="after")
+    def _from_not_after_to(self) -> Self:
+        if (
+            self.from_ is not None
+            and self.to is not None
+            and _period_span(self.from_)[0] >= _period_span(self.to)[1]
+        ):
+            raise ValueError(f"from {self.from_!r} starts after to {self.to!r} ends")
+        return self
+
 
 class Scope(_Model):
-    key: ScopeKey  # an SDMX key filter, `all` for every key
+    key: ScopeKey  # one token; for archetype sdmx an SDMX key filter, checked by Dataset
     periods: Periods
 
 
@@ -375,7 +507,7 @@ class SeriesDiscontinued(_Model):
 
 
 class BlockingCheck(_Model):
-    codes_in_codelist: list[ComponentId] = Field(min_length=1)
+    codes_in_codelist: Annotated[list[ComponentId], Field(min_length=1), AfterValidator(_unique)]
 
 
 class WarningCheck(_Model):
@@ -423,15 +555,16 @@ class Serving(_Model):
     true; this model only types it."""
 
     public: StrictBool
-    featured_series: list[Alias] = []
+    featured_series: Annotated[list[Alias], AfterValidator(_unique)] = []
 
 
 class Dataset(Header):
     """One publisher dataset (DESIGN 5.3).
 
     Invariants within the contract: the id is `{source}.{name}`; the schedule names the
-    source's own calendar; `flow_ref` is set exactly when the archetype is `sdmx`; every
-    alias and every mapped-to key has one code per dimension; `codes_in_codelist` lists only
+    source's own calendar; `flow_ref` is set exactly when the archetype is `sdmx`, and then the
+    scope key is `all` or an SDMX key with one position per dimension; every alias and every
+    mapped-to key has one code per dimension, and no key maps to itself; `codes_in_codelist` lists only
     components with `maps_to`; featured series are declared aliases; `key_mapping` maps keys
     of this dataset. Each check runs once the fields it reads have validated, so one broken
     field gives one error.
@@ -446,9 +579,9 @@ class Dataset(Header):
     third_party_content: StrictBool
     licence_override: Licence | None = None  # may only narrow the Source licence (lint)
     archetype: Archetype
-    tags: list[Tag] = []
+    tags: Annotated[list[Tag], AfterValidator(_unique)] = []
+    structure: Structure  # before ingest, so the scope key is checked against it
     ingest: Ingest
-    structure: Structure
     series_aliases: dict[Alias, KeyCodes] = {}
     quality: Quality = Field(default_factory=Quality)
     sla: Sla
@@ -472,6 +605,18 @@ class Dataset(Header):
         archetype = info.data.get("archetype")
         if archetype is not None and (archetype == "sdmx") != (ingest.flow_ref is not None):
             raise ValueError("flow_ref is required for archetype sdmx and allowed for no other")
+        key, structure = ingest.scope.key, info.data.get("structure")
+        if archetype == "sdmx" and key != "all":
+            if not _SDMX_KEY.fullmatch(key):
+                raise ValueError(
+                    f"scope key {key!r} is not an SDMX key: positions joined by '.', each empty "
+                    "or codes joined by '+'"
+                )
+            if structure is not None and _key_length(key) != len(structure.dimensions):
+                raise ValueError(
+                    f"scope key {key!r} has {_key_length(key)} positions, "
+                    f"but the key has {len(structure.dimensions)} dimensions"
+                )
         return ingest
 
     @field_validator("series_aliases")
@@ -517,6 +662,8 @@ class Dataset(Header):
     def _keys_of_this_dataset(cls, mapping: dict[str, str], info: ValidationInfo) -> dict[str, str]:
         dataset_id, structure = info.data.get("id"), info.data.get("structure")
         for old, new in mapping.items():
+            if old == new:
+                raise ValueError(f"{old!r} maps to itself")
             if dataset_id is not None and not (
                 old.startswith(f"{dataset_id}:") and new.startswith(f"{dataset_id}:")
             ):
@@ -550,7 +697,7 @@ class Calendar(Header):
 
     kind: Literal["Calendar"]
     id: SourceId
-    entries: list[CalendarEntry]
+    entries: list[CalendarEntry] = Field(min_length=1)
 
     @field_validator("entries")
     @classmethod
