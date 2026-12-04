@@ -258,7 +258,7 @@ Versions were checked on 4 December 2026 and are re-verified in the spikes. ADR 
 | Build provenance | GitHub artifact attestations, SLSA Build Level 2 target | | 0025 | Section 12.5 |
 | Contract interoperability | ODCS v3.2.0 export | | 0026 | Section 5.6 |
 
-**Spikes (M0).** Each is timeboxed to 2 days, has runnable exit criteria, and records its result as an ADR with the next free number.
+**Spikes (M0).** Each is timeboxed to 2 days, has runnable exit criteria, and records its result as an ADR under the number reserved for it in the M0 work plan (0029 to 0033, listed in `docs/adr/README.md`).
 
 | Spike | Exit criteria | If it fails | Informs |
 |---|---|---|---|
@@ -300,6 +300,7 @@ licence:
   confirmed: true
   confirmed_on: 2026-12-04
   evidence: ABS copyright page states CC BY 4.0 for website material
+  redistribution: permitted         # permitted | not_permitted; real fixture bytes need permitted (section 12.5)
 access_terms:                       # automated access, separate from the redistribution licence (section 15)
   automated_access: permitted       # permitted | permission_required | forbidden
   max_requests_per_hour: null       # the publisher's stated limit, read from its page by a person; null if none stated
@@ -489,6 +490,7 @@ The ODCS export maps schema, quality (as ODCS `library` and `custom` rules) and 
   - **Major (breaking):** removed dimension or series; changed type; any change to key dimensions, their order or their codes; changed meaning of a code; removed alias.
   - **Minor:** new series, alias, optional attribute or codelist entry.
   - **Patch:** descriptions, labels, tags, docs, calendar entries.
+  - **`Source` contracts:** a change to `archetype`, `licence.id`, `licence.redistribution` or `access_terms` is major; a change to documentation fields is patch; any other change is minor.
 - CI fails if the version bump is lower than the classified change.
 - v1 serves one version of each contract. A breaking change ships with a deprecation notice in the catalog and API, and, when series keys change, a `key_mapping` (old key to new key) in the new contract version. The API answers an old key with a 301 redirect to the new key, `Deprecation` and `Link: <notice>; rel="deprecation"` headers, then `Sunset` once removal is scheduled and 410 after the 12-month window (section 10.1, ADR 0023). Rows stored under old keys stay as they are. The catalog shows each dataset's contract version history, built from `k2e contracts diff` (`research/20261204-platform-engineering-best-practices#G-16`).
 - **Attribute-only changes are a reconform, not a vintage.** A contract change that touches only attributes or code mappings (for example a new optional attribute or a changed mapping) is a system-time reconform. It is applied with `k2e correct <id> --reason <text>` and published as kind `correction` (section 8.3): it appends superseding `silver.series` rows, and observation rows only where `row_hash` changes. It never creates a new vintage (`audits/20261204-design-docs#D20`).
@@ -1925,7 +1927,7 @@ flowchart TB
 
 Licence is a contract field and a gate.
 
-- `Source.licence = {id, url, confirmed, confirmed_on, evidence}`.
+- `Source.licence = {id, url, confirmed, confirmed_on, evidence, redistribution}`; `redistribution` (`permitted` or `not_permitted`) records whether the licence permits redistribution, which the fixture precondition reads (section 12.5).
 - A dataset may only narrow it, with `licence_override` and `third_party_content: bool`.
 - Lint: `serving.public: true` requires a confirmed source licence and `third_party_content: false`. A product may be public only if every input dataset may be. A product carries the attribution of every input source.
 
