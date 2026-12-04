@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it as below.
+title: K2 Economics Platform
+type: software
+authors:
+  - name: K2 Economics Platform contributors
+repository-code: https://github.com/rjdscott/k2-economics-platform
+license: Apache-2.0
+abstract: >-
+  A contract-driven, tri-temporal data platform for public economic data,
+  with data products, a REST API, an MCP server and a catalog UI.
+keywords:
+  - economic data
+  - data platform
+  - bitemporal
+  - SDMX
