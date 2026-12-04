@@ -209,7 +209,7 @@ BLOCKED_R003 = [
     "git -C . remote -v",
     "git -c core.pager=cat log",
     "git push -u origin fix/perf",
-    "gh pr -R o/r create --title 'merge the wave'",
+    "gh pr -R o/r create --title 'feat: merge the wave'",
     "terraform plan -destroy",
 ]
 
