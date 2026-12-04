@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: spike
-- Status: Chartered
+- Status: Pass (every runner passes every gate; see [002-results.md](002-results.md))
 - Author: lead session; agents used: Opus (spike agent: charter, harness, runs, results, ADR 0034 draft), Sonnet (four documentation research topics), Opus (independent charter review)
 - Links: owner decision O37 and lead ruling 2 ([005-owner-decisions-wave-1-review.md](../../plans/20261204-v1-implementation-plan/005-owner-decisions-wave-1-review.md)); research [20261204-s6-s3-stand-in-candidates](../../research/20261204-s6-s3-stand-in-candidates/001-findings.md) (this spike's paper round) and the earlier [20261204-s3-stand-in-image](../../research/20261204-s3-stand-in-image/001-findings.md); result ADR 0034 (Proposed until OT8); feeds M0.12 and spike S1 ([M0 plan](../../plans/20261204-m0-foundations-and-spikes/001-plan.md)); DESIGN.md sections 1.3, 4, 6.1, 7.3, 8.2, 11.4, 11.5, 12.3, 12.4, 13 and 14; ADRs 0004, 0008, 0012, 0017, 0027; code in `spikes/20261204-s6-s3-stand-in-tournament/`
 
@@ -204,4 +204,4 @@ An independent Opus agent reviewed the first draft: 2 blockers, 9 majors, 13 min
 
 ## Results
 
-Recorded in `002-results.md`.
+Recorded in [002-results.md](002-results.md).
