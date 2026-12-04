@@ -14,7 +14,7 @@ How each row was checked for this record: the fix commit and its test were read 
 
 | ID | Status | What was done | Commits | Test that proves it |
 |---|---|---|---|---|
-| R-001 | Fixed | `default_install_hook_types: [pre-commit, commit-msg]` in `.pre-commit-config.yaml`, so `make bootstrap` installs both hook types | `aba6fb9` (test, strict `xfail`), `c617ed8` (fix) | `tests/hooks/test_seeded_violations.py::test_bootstrap_installs_both_hook_types` |
+| R-001 | Fixed, with a regression | `default_install_hook_types: [pre-commit, commit-msg]` in `.pre-commit-config.yaml`, so `make bootstrap` installs both hook types. Regression: with no `default_stages`, prettier also runs at the `commit-msg` stage and fails every commit (see "Left for the owner or the lead") | `aba6fb9` (test, strict `xfail`), `c617ed8` (fix) | `tests/hooks/test_seeded_violations.py::test_bootstrap_installs_both_hook_types` |
 | R-002 | Fixed | The Makefile keeps make from expanding `PR_TITLE` (`override PR_TITLE := $(value PR_TITLE)`), exports it, and the recipe reads `"$$PR_TITLE"`, so the title is never pasted into the shell line. The CI half of the request (title through `env:`) waits for `ci.yml` in M0.3.2; DESIGN 12.5 already requires it | `aba6fb9` (test), `4e2082f` (fix) | `tests/hooks/test_commit_msg_lint.py::test_make_ci_pr_title_executes_nothing` (4 hostile titles, on the command line and in the environment; a canary file must not appear) |
 | R-003 | Fixed, with the inherent bypasses listed | Deny rules for options before the subcommand, short-flag clusters, abbreviated long options, `git push -d`, `heads/main`, aliases, `git -c` and `--config-env`, remote changes and `gh repo sync`. Every reported form is now denied. The test docstring lists the bypasses inherent to prefix matching. 84 rules became 81, because one `aws *` rule replaced 17 AWS rules (see owner decisions) | `9f93c45`, `11ed92e` (tests), `e3dc28e` (fix) | `tests/repo/test_review_enforcement.py::test_claude_settings_deny_review_r003` (64 cases) |
 | R-004 | Fixed | `Text` refuses a value with no non-space character and keeps the value as written | `6b94bf6` (test), `aa36d03` (fix) | `packages/k2e-contracts/tests/test_models.py::test_invalid_example`, the "blank" cases (title, attribution, licence evidence and access-terms evidence as `" "` and `"\t"`, description, note) |
@@ -53,6 +53,7 @@ On `ccec7f2` with this pass's documentation changes: `uv sync --locked`, `uv run
 ## Left for the owner or the lead
 
 - Owner: every decision in 007, "Owner decisions on this pull request".
+- Lead: a regression from the R-001 fix, found after this record's first commit. With the `commit-msg` hook type installed, every hook without a `stages` key also runs at that stage, because the config sets no `default_stages`; prettier fails on the message file, so every commit fails. Add `default_stages: [pre-commit]` and a test that a commit succeeds with both hook types installed (007, process notes).
 - Lead: narrow the `nonroot` exception in `tests/repo/test_tracked_files.py` to `spikes/` (R-024).
 - Lead or owner: R-020, the Python lock's release age and the ruff message; the amending ADRs queued in 007.
 - M0.4b: `Edit` rules for each generated path it creates (R-014). M0.8b: the `rba_table` row-range trim (R-016).
