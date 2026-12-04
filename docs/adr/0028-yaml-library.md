@@ -1,7 +1,6 @@
 # 0028: ruamel.yaml for contracts and repository tooling
 
-- Status: Proposed
-- Accepted when: the owner accepts it by review comment on its pull request (owner task OT4)
+- Status: Accepted
 - Date: 2026-12-04
 
 ## Context and problem statement

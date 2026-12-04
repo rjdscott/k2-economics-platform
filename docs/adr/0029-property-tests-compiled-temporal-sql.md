@@ -1,7 +1,6 @@
 # 0029: Property tests of compiled temporal SQL: harness and example budget
 
-- Status: Proposed
-- Accepted when: the owner accepts (OT4). The spike condition, E3 and E4 of S5 on a GitHub-hosted standard runner, is met on two runs ([47261500233](https://github.com/rjdscott/k2-economics-platform/actions/runs/47261500233), [47265001066](https://github.com/rjdscott/k2-economics-platform/actions/runs/47265001066))
+- Status: Accepted
 - Date: 2026-12-04
 
 ## Context and problem statement
