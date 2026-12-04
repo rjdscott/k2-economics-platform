@@ -1,5 +1,7 @@
 # Hook revisions are pinned by commit SHA (the tag is the trailing comment).
 # mypy runs from the workspace environment so it sees package types; spikes/ is throwaway.
+# `pre-commit install` (make bootstrap) installs both hook types; commit-msg-lint needs the second.
+default_install_hook_types: [pre-commit, commit-msg]
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10 # v0.17.6

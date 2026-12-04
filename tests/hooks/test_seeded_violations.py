@@ -64,7 +64,6 @@ def test_hook_passes_on_clean_input(scratch: Path, hook: str) -> None:
     assert run_hook(scratch, hook, name, clean).returncode == 0
 
 
-@pytest.mark.xfail(strict=True, reason="review R-001, fixed in the next commit")
 def test_bootstrap_installs_both_hook_types(scratch: Path) -> None:
     # Review R-001: run the hook-install line of `make bootstrap` in the scratch repository.
     recipe = run(["make", "-n", "--no-print-directory", "-C", str(ROOT), "bootstrap"], scratch)
