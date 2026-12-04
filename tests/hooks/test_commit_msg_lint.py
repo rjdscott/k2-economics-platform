@@ -77,7 +77,6 @@ HOSTILE_TITLES = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="review R-002, fixed in a later commit")
 @pytest.mark.parametrize("via", ["argument", "environment"])
 @pytest.mark.parametrize("template", HOSTILE_TITLES)
 def test_make_ci_pr_title_executes_nothing(tmp_path: Path, template: str, via: str) -> None:
