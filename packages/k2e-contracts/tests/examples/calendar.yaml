@@ -1,0 +1,7 @@
+apiVersion: k2e/v1
+kind: Calendar
+id: abs                             # equals the source id
+version: 1.0.0
+entries:                            # scheduled_at is local time in the entry's IANA timezone
+  - {dataset_id: abs.cpi, scheduled_at: "2027-01-27T11:30", timezone: Australia/Sydney, note: "December 2026 reference month"}
+  - {dataset_id: abs.cpi, scheduled_at: "2027-02-24T11:30", timezone: Australia/Sydney}
