@@ -54,6 +54,7 @@ On `ccec7f2` with this pass's documentation changes: `uv sync --locked`, `uv run
 
 - Owner: every decision in 007, "Owner decisions on this pull request".
 - Lead: a regression from the R-001 fix, found after this record's first commit. With the `commit-msg` hook type installed, every hook without a `stages` key also runs at that stage, because the config sets no `default_stages`; prettier fails on the message file, so every commit fails. Add `default_stages: [pre-commit]` and a test that a commit succeeds with both hook types installed (007, process notes).
+- Resolved by the lead after this record: `default_stages: [pre-commit]` added (commits a4c677e test, cf63a80 fix); `test_commit_msg_stage_runs_only_the_message_lint` failed before and passes after, and the fix commit itself went through both hooks with nothing skipped. The nonroot path exception in `tests/repo/test_tracked_files.py` is narrowed to `spikes/` (R-024).
 - Lead: narrow the `nonroot` exception in `tests/repo/test_tracked_files.py` to `spikes/` (R-024).
 - Lead or owner: R-020, the Python lock's release age and the ruff message; the amending ADRs queued in 007.
 - M0.4b: `Edit` rules for each generated path it creates (R-014). M0.8b: the `rba_table` row-range trim (R-016).
