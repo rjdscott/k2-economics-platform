@@ -86,7 +86,6 @@ def test_git_generated_subjects_pass_locally_not_as_titles(tmp_path: Path) -> No
         assert lint(str(msg)).returncode != 0, subject
 
 
-@pytest.mark.xfail(strict=True, reason="review R-028, fixed in the next commit")
 def test_reapply_subject_passes_locally_not_as_a_title(tmp_path: Path) -> None:
     # Review R-028 (R-012 note): git 2.43 names a revert of a revert `Reapply "..."`.
     msg = tmp_path / "MSG"
@@ -98,7 +97,6 @@ def test_reapply_subject_passes_locally_not_as_a_title(tmp_path: Path) -> None:
     assert lint(str(msg)).returncode != 0
 
 
-@pytest.mark.xfail(strict=True, reason="review R-028, fixed in the next commit")
 def test_message_file_skipped_while_a_merge_is_in_progress(tmp_path: Path) -> None:
     # Review R-028: git writes MERGE_HEAD beside the message file during `git merge`.
     msg = tmp_path / "MERGE_MSG"

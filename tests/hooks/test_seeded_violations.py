@@ -85,7 +85,6 @@ def git(scratch: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return r
 
 
-@pytest.mark.xfail(strict=True, reason="review R-028, fixed in the next commit")
 def test_merge_keeps_gits_message_through_the_installed_hooks(scratch: Path) -> None:
     # Review R-028: `git merge main` (rule 14, O30) and `git pull` keep git's own message.
     install_hooks(scratch)
