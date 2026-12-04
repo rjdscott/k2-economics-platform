@@ -14,8 +14,8 @@ This file is the single place that joins up what wave 1 found. Each finding live
 |---|---|---|
 | M0.1 | code: root workspace, `packages/k2e-contracts`, `packages/k2e-cli` | `uv run k2e --version` works; test written first |
 | M0.3c | `docs/runbooks/001-repository-settings.md`, community files | Owner checklist: A1 to A3 verify only, B1 to B10 for the owner (B1, private vulnerability reporting, before the wave 1 pull request merges); LICENSE hash-checked |
-| M0.10 | `docs/research/20261204-archive-availability/001-findings.md` | ABS keeps dated past releases; RBA and APRA do not keep per-release vintages |
-| M0.10b | `docs/research/20261204-third-sdmx-publisher/001-findings.md` | Eurostat recommended, ECB runner-up; OECD terms unreadable |
+| M0.10 | `docs/research/20261204-archive-availability/001-findings.md` | ABS keeps dated past releases; no RBA retention statement found (the RBA says tables may be withdrawn); APRA per-release vintages unconfirmed; Job Vacancies and WPI not checked |
+| M0.10b | `docs/research/20261204-third-sdmx-publisher/001-findings.md` | Eurostat recommended, conditional on a person reading its API terms; ECB runner-up; OECD terms unreadable |
 | M0.11 | `docs/research/20261204-sizing/001-findings.md` and `size.py` | Data is small; landing can be very large under the current capture design |
 | pre-M0.12 | `docs/research/20261204-s3-stand-in-image/001-findings.md` | Partly complete: MinIO is no longer maintained; SeaweedFS recommended; Lakekeeper image and SeaweedFS image questions open (W1-3) |
 | OT1 input | `docs/research/20261204-abs-rba-licence-and-access-terms/001-findings.md` | ABS CC BY 4.0 for website material; RBA tables appear to be under Financial Data terms |
@@ -64,7 +64,9 @@ flowchart LR
 - A previous-release page shows its release date and time, so an archived vintage can carry a documented `vintage_from` with a precision flag, not only "first seen by the platform".
 - Not yet known: whether the old files are complete and parseable; only CPI was confirmed to carry downloads. Old release URLs are not predictable and must be discovered from each dataset's release list.
 - Consequence: real revision history for ABS from the first day is possible. This is the platform's main point of difference, so it is worth a small check (a person, or a spike after ABS terms are confirmed) before the owner decides whether archive ingest joins M2 or becomes its own milestone.
-- RBA: no dated vintages; history starts at capture. The "Changes to Statistical Tables" page has an RSS feed worth capturing as metadata. APRA back-series are restated whole series: backfill, not archive.
+- RBA: no statement that dated versions are kept was found, and the RBA says tables may be withdrawn or discontinued at any time. That is not a confirmed absence, but nothing can be planned on, so RBA history is assumed to start at capture. The "Changes to Statistical Tables" page has an RSS feed worth capturing as metadata.
+- APRA: back-series files exist from 2019; whether they are per-release vintages is unconfirmed (archive C-015), and whether they count as backfill or archive is decided at v1.1.
+- Gap carried (peer review R-015): previous releases of Job Vacancies and WPI, two v1 inputs, were not opened, so M0.10 gives no yes or no for them. A person opens each release list before the owner decides open item 2.
 
 ### W1-3. Local S3 stand-in: MinIO is out (needs an ADR before M0.12)
 
@@ -81,6 +83,7 @@ flowchart LR
 
 - Finding: Eurostat permits reuse of data and metadata with acknowledgement and allows modification if stated, with a mandatory disclaimer of Eurostat's non-responsibility on modified data; its Statistics API (JSON-stat) is stated open for public use, and the same page does not say this explicitly of the SDMX services. The ECB conditions free reuse on statistics (including metadata) being unmodified (confirmed verbatim on 2026-12-04), which may clash with a transform pipeline; its API terms pages could not be read.
 - Constraint: use EU-only datasets; third-party and some non-EU data are excluded. Attribution cites the dataset DOI and access date.
+- The choice is conditional: the evidence that Eurostat's terms permit automated access is only partly, so a person reads the Eurostat API terms before M9.4 (peer review R-015).
 - OECD: every terms page returned 403. Licence, automated-access terms and the rate limit are unconfirmed; a person must read them before M9. BIS may block an IP address without notice and states no numeric limit, so capture treats a block as a pause.
 
 ### W1-5. ABS and RBA terms for real fixtures (owner task OT1)
@@ -115,7 +118,7 @@ flowchart LR
 - Bronze (about 34 GB) and exports (about 31 GB) outweigh silver, because every vintage exports the whole dataset.
 - Daily RBA tables, the ledger and lineage tables produce many small files; `k2e maintain` compaction matters there.
 - pnpm 9.15 predated the `minimumReleaseAge` (pnpm 10.16.0) and `strictDepBuilds` (pnpm 10.3.0) settings the plan wanted. After review R-011, wave 1 pins pnpm 12.22.0, the newest pnpm 12 release older than 14 days, and sets both in `pnpm-workspace.yaml` (`minimumReleaseAge: 20160`, 14 days in minutes, as Renovate; `strictDepBuilds: true`). The policy then rejected prettier 3.10.2, published on 3 December 2026, so prettier is pinned at 3.10.1. pnpm 12 records its own version, with integrity hashes, in `pnpm-lock.yaml`. `tests/repo/test_ci_policy.py::test_pnpm_policy` checks the pin and both settings; M0.3.2 adds its other policy tests to that file.
-- ruff 0.17 formats Markdown; Markdown is excluded from `ruff format`, and `docs/` and `spikes/` are excluded from ruff, in the root `pyproject.toml`: records and throwaway spike code are not product code.
+- ruff 0.17 formats Markdown; Markdown is excluded from `ruff format` in the root `pyproject.toml`. Only `spikes/` is excluded from ruff, because throwaway spike code is not product code; after review R-010 `docs/` is linted, which covers the sizing script.
 
 ## Verification status
 

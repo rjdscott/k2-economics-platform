@@ -2,7 +2,7 @@
 
 - Date: 2026-12-04
 - Practice: research
-- Status: Complete (OECD and ECB API terms unconfirmed, see Not checked)
+- Status: Complete (OECD and ECB API terms unconfirmed, see Not checked; the Eurostat choice is conditional on a person reading its API terms)
 - Author: Sonnet 5.5 agent, M0.10b. Terms and documentation pages only; no publisher data, API or structure endpoint was called. Pages were read with a generic fetch client.
 - Links: PLAN M0.10b, M0.9, M9.4; plan O23, O24; DESIGN sections 1.2, 7.1, 12.5, 15; ADR 0007; `research/20261204-platform-engineering-best-practices#G-01`
 - Verified against sources on 2026-12-04: see docs/plans/20261204-m0-foundations-and-spikes/005-wave-1-verification.md
@@ -59,7 +59,7 @@ All accessed 2026-12-04. Quotes are verbatim; where the fetch tool returned a su
 
 ## Recommendation
 
-Eurostat, with the ECB as runner-up.
+Eurostat, conditionally, with the ECB as runner-up. The evidence that Eurostat's terms permit automated access is only partly (C-009, C-010: the copyright page is silent, and "open for public use" is stated for the Statistics API, not the SDMX services), so the choice holds only once a person has read the Eurostat API terms (peer review R-015).
 
 1. Eurostat's terms permit reuse and stated modification with acknowledgement and change marking, which fits a platform that transforms and republishes. The ECB statistics policy conditions reuse on statistics and metadata not being modified, which needs a person's reading before M9.
 2. Eurostat's API is stated "open for public use" and its structure documentation (dataflow, DSD, codelist) was readable for M0.9b. The ECB API pages were unreachable (503), so its automated-access terms are unconfirmed.
