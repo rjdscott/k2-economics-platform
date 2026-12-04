@@ -1,9 +1,16 @@
 """Record a golden fixture: fetch, trim, scrub headers, write payload plus sidecar (DESIGN 12.5).
 
 The core (`record_fixture`) is pure apart from the writes it makes under the golden root; the
-fetcher is injected, so tests never touch the network. Invariants: only `https` URLs are
-fetched; the body read is capped; only allowlisted response headers reach disk; the output path
-stays inside the golden root; a file over 1 MB is written only with a stated reason.
+fetcher is injected, so tests never touch the network. Invariants:
+
+- only `https` URLs without credentials are fetched and recorded (`checked_url`), and a
+  redirect is followed only to `https` on the same host;
+- only a 200 response is recorded, and the body read is capped;
+- only allowlisted response headers reach disk, each with one single-line value;
+- a trim copies whole records of the publisher's bytes, never re-serialises them;
+- the payload and sidecar paths stay inside the golden root, through no symlink, and are
+  created together and exclusively;
+- a file over 1 MB (1,000,000 bytes) is written only with a stated reason.
 """
 
 from __future__ import annotations
@@ -15,18 +22,20 @@ import json
 import re
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from http.client import HTTPMessage
 from importlib.metadata import version
 from pathlib import Path
 from typing import IO
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import SplitResult, parse_qsl, urlsplit
 
 REPOSITORY_URL = "https://github.com/rjdscott/k2-economics-platform"  # O20: contact, no email
 MAX_READ_BYTES = 5 * 1024 * 1024
-MAX_FIXTURE_BYTES = 1024 * 1024
+MAX_FIXTURE_BYTES = 1_000_000  # rule 7's "1 MB", decimal: 1,000,000 bytes, not 1 MiB
+MAX_NAME_LENGTH = 128  # the name plus SIDECAR_SUFFIX stays well under the 255-byte name limit
+SIDECAR_SUFFIX = ".sidecar.json"
 HEADER_ALLOWLIST = frozenset(
     {
         "cache-control",
@@ -42,6 +51,8 @@ HEADER_ALLOWLIST = frozenset(
 )
 _SLUG = re.compile(r"[a-z0-9][a-z0-9_-]*")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# Query parameter names that may carry a credential; a substring match, so it fails closed.
+_CREDENTIAL = re.compile(r"key|token|secret|sig|pass|auth|credential|session|cookie", re.IGNORECASE)
 
 
 class RecordError(Exception):
@@ -50,11 +61,13 @@ class RecordError(Exception):
 
 @dataclass(frozen=True)
 class FetchResult:
-    """What a fetcher returns: status, raw response headers, body (at most the read cap + 1)."""
+    """What a fetcher returns: status, raw response headers, body (at most the read cap + 1),
+    and the URL the body came from after redirects, when the fetcher knows it."""
 
     status: int
     headers: Mapping[str, str]
     body: bytes
+    final_url: str | None = None
 
 
 Fetcher = Callable[[str, str], FetchResult]  # (url, user_agent) -> result
@@ -66,8 +79,39 @@ def user_agent() -> str:
 
 
 def scrub_headers(headers: Mapping[str, str]) -> dict[str, str]:
-    """Keep only allowlisted headers (names lowercased); everything else is dropped."""
-    return {k.lower(): v for k, v in headers.items() if k.lower() in HEADER_ALLOWLIST}
+    """Keep only allowlisted headers (names lowercased); everything else is dropped.
+
+    Invariant: each kept header has one single-line value. Case variants of a name with the
+    same value merge; two values, or a value with a line break (a folded header can carry
+    another header's text), raise RecordError.
+    """
+    kept: dict[str, str] = {}
+    for name, value in headers.items():
+        key = name.lower()
+        if key in HEADER_ALLOWLIST:
+            if "\r" in value or "\n" in value or kept.get(key, value) != value:
+                raise RecordError(f"refusing a folded or multi-valued {key} header")
+            kept[key] = value
+    return kept
+
+
+def checked_url(url: str) -> SplitResult:
+    """Refuse a URL that must be neither fetched nor recorded: not `https`, no host, userinfo, or
+    a query parameter whose name looks like a credential (`_CREDENTIAL`).
+
+    Refused, not redacted: the sidecar records exactly the request that was sent, and a request
+    that needs a credential is not one this public repository records (rule 12). The error
+    names the parameter, never its value.
+    """
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise RecordError("only https URLs are recorded")
+    if "@" in parts.netloc:
+        raise RecordError("refusing a URL with userinfo credentials")
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if names := sorted({name for name, _ in query if _CREDENTIAL.search(name)}):
+        raise RecordError(f"refusing credential-like query parameters: {', '.join(names)}")
+    return parts
 
 
 def parse_row_filters(specs: list[str]) -> dict[str, str]:
@@ -81,36 +125,86 @@ def parse_row_filters(specs: list[str]) -> dict[str, str]:
     return out
 
 
-def trim_csv(text: str, filters: Mapping[str, str], header_row: int = 0) -> str:
-    """Keep rows up to the header, then only rows matching every filter. Output uses LF."""
-    rows = list(csv.reader(io.StringIO(text)))
-    if header_row >= len(rows):
+def trim_csv(data: bytes, filters: Mapping[str, str], header_row: int = 0) -> bytes:
+    """Keep the records up to the header, then only the records matching every filter.
+
+    Invariant: the output is whole records of `data`, byte for byte: line endings, quoting, a
+    UTF-8 BOM and line breaks inside quoted fields are kept as the publisher wrote them. Parsing
+    only decides which records to keep, with the BOM set aside for matching. Raises RecordError
+    for a payload that is not UTF-8 CSV.
+    """
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise RecordError("row filter needs a UTF-8 CSV payload") from exc
+    bom = "﻿" if text.startswith("﻿") else ""
+    taken: list[str] = []  # the physical lines the reader has read since its last record
+
+    def lines() -> Iterator[str]:
+        for line in io.StringIO(text[len(bom) :], newline=""):  # endings kept as written
+            taken.append(line)
+            yield line
+
+    records: list[tuple[list[str], str]] = []  # (fields, original text)
+    try:
+        for fields in csv.reader(lines()):  # reads no line beyond the record it returns
+            records.append((fields, "".join(taken)))
+            taken.clear()
+    except csv.Error as exc:
+        raise RecordError(f"row filter cannot parse the CSV: {exc}") from exc
+    if header_row >= len(records):
         raise RecordError("header row index is beyond the end of the CSV")
-    header = rows[header_row]
+    header = records[header_row][0]
     missing = [c for c in filters if c not in header]
     if missing:
         raise RecordError(f"row filter column not in header: {', '.join(missing)}")
     idx = {c: header.index(c) for c in filters}
-    kept = rows[: header_row + 1] + [
-        r
-        for r in rows[header_row + 1 :]
-        if all(len(r) > i and r[i] == filters[c] for c, i in idx.items())
+    kept = [raw for _, raw in records[: header_row + 1]] + [
+        raw
+        for fields, raw in records[header_row + 1 :]
+        if all(len(fields) > i and fields[i] == filters[c] for c, i in idx.items())
     ]
-    buf = io.StringIO()
-    csv.writer(buf, lineterminator="\n").writerows(kept)
-    return buf.getvalue()
+    return (bom + "".join(kept)).encode("utf-8")
 
 
 def _output_paths(root: Path, source: str, name: str) -> tuple[Path, Path]:
+    """The payload and sidecar paths, both checked: under the resolved root, through no symlink.
+
+    `resolve()` follows every symlink on the way, a dangling one included, so a path equal to
+    its own resolution has none and stays under the root.
+    """
     if not _SLUG.fullmatch(source):
         raise RecordError(f"invalid source {source!r}")
-    if not _NAME.fullmatch(name):
-        raise RecordError(f"invalid name {name!r}: no path separators, '..' or absolute paths")
+    if not _NAME.fullmatch(name) or len(name) > MAX_NAME_LENGTH or name.endswith(SIDECAR_SUFFIX):
+        raise RecordError(
+            f"invalid name {name!r}: at most {MAX_NAME_LENGTH} characters, no path separators, "
+            f"'..', absolute paths or {SIDECAR_SUFFIX!r} ending"
+        )
     base = root.resolve()
-    payload = (base / source / name).resolve()
-    if not payload.is_relative_to(base):
-        raise RecordError("output path escapes the golden fixtures directory")
-    return payload, payload.with_name(name + ".sidecar.json")
+    paths = base / source / name, base / source / (name + SIDECAR_SUFFIX)
+    if any(path.resolve() != path for path in paths):
+        raise RecordError(
+            "output path escapes the golden fixtures directory or goes through a symlink"
+        )
+    return paths
+
+
+def _create_all(files: list[tuple[Path, bytes]]) -> None:
+    """Create every file exclusively, or none. Mode `x` is O_CREAT | O_EXCL, which refuses an
+    existing file and any symlink, so nothing is overwritten; on any failure the files this
+    call created are removed, so no payload is left without its sidecar."""
+    created: list[Path] = []
+    try:
+        for path, data in files:
+            with path.open("xb") as out:
+                created.append(path)
+                out.write(data)
+    except BaseException as exc:
+        for path in created:
+            path.unlink(missing_ok=True)
+        if isinstance(exc, FileExistsError):
+            raise RecordError(f"{exc.filename} already exists; refusing to overwrite") from exc
+        raise
 
 
 def record_fixture(
@@ -127,45 +221,48 @@ def record_fixture(
 ) -> Path:
     """Fetch `url` via `fetch`, trim, scrub, and write `<root>/<source>/<name>` plus a sidecar.
 
-    Side effects: creates the source directory and two files; refuses to overwrite. Returns the
-    payload path. Raises RecordError on any refusal, before anything is written.
+    Side effects: creates the source directory and two files, both or neither, never
+    overwriting. Returns the payload path. Raises RecordError on any refusal; the name and
+    paths are checked before the fetch.
     """
-    parts = urlsplit(url)
-    if parts.scheme != "https" or not parts.hostname:
-        raise RecordError("only https URLs are recorded")
+    parts = checked_url(url)
     payload_path, sidecar_path = _output_paths(root, source, name)
     if payload_path.exists() or sidecar_path.exists():
         raise RecordError(f"{name} already exists; refusing to overwrite")
 
     agent = user_agent()
     result = fetch(url, agent)
-    if not 200 <= result.status < 300:
+    if result.status != 200:  # 204 has no body and 206 is part of one
         raise RecordError(f"unexpected HTTP status {result.status}")
     if len(result.body) > MAX_READ_BYTES:
         raise RecordError(f"response exceeds the {MAX_READ_BYTES} byte read cap")
+    request = {"method": "GET", "url": url, "user_agent": agent}
+    if result.final_url is not None and result.final_url != url:
+        checked_url(result.final_url)
+        request["final_url"] = result.final_url
 
     body = result.body
+    response_headers = scrub_headers(result.headers)
     trim: dict[str, object] = {}
     params = dict(parse_qsl(parts.query))
     if params:
         trim["request_params"] = params
     if row_filters:
-        try:
-            body = trim_csv(body.decode("utf-8"), row_filters, header_row).encode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise RecordError("row filter needs a UTF-8 CSV payload") from exc
+        body = trim_csv(body, row_filters, header_row)
         trim["csv_row_filter"] = {"equals": dict(row_filters), "header_row": header_row}
+        response_headers.pop("content-length", None)  # it gives the untrimmed size
     if not trim:
         trim["method"] = "none"
 
+    size_reason = (size_reason or "").strip() or None
     if len(body) > MAX_FIXTURE_BYTES and not size_reason:
         raise RecordError("fixture exceeds 1 MB; trim further or give --size-reason")
 
     sidecar: dict[str, object] = {
         "source": source,
         "synthetic": False,
-        "request": {"method": "GET", "url": url, "user_agent": agent},
-        "response_headers": scrub_headers(result.headers),
+        "request": request,
+        "response_headers": response_headers,
         "trim": trim,
         "sha256": hashlib.sha256(body).hexdigest(),
         "size_bytes": len(body),
@@ -175,12 +272,15 @@ def record_fixture(
         sidecar["size_reason"] = size_reason
 
     payload_path.parent.mkdir(parents=True, exist_ok=True)
-    payload_path.write_bytes(body)
-    sidecar_path.write_text(json.dumps(sidecar, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    sidecar_bytes = (json.dumps(sidecar, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    _create_all([(payload_path, body), (sidecar_path, sidecar_bytes)])
     return payload_path
 
 
 class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to `https` on the same host, so no request reaches a host whose
+    access terms were not the ones checked. Each hop is compared with the one before it."""
+
     def redirect_request(
         self,
         req: urllib.request.Request,
@@ -190,15 +290,22 @@ class _HttpsOnlyRedirects(urllib.request.HTTPRedirectHandler):
         headers: HTTPMessage,
         newurl: str,
     ) -> urllib.request.Request | None:
-        if urlsplit(newurl).scheme != "https":
+        new = urlsplit(newurl)
+        if new.scheme != "https":
             raise urllib.error.URLError("refusing redirect to a non-https URL")
+        if new.hostname != urlsplit(req.full_url).hostname:
+            raise urllib.error.URLError("refusing redirect to another host")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def urllib_fetcher(url: str, agent: str, timeout: float = 30.0) -> FetchResult:
-    """Real fetcher (stdlib). Sends one GET; reads at most the cap plus one byte."""
+    """Real fetcher (stdlib). Sends one GET; reads at most the cap plus one byte. Raises
+    RecordError for an allowlisted header sent more than once, which a mapping would hide."""
     opener = urllib.request.build_opener(_HttpsOnlyRedirects)
     request = urllib.request.Request(url, headers={"User-Agent": agent}, method="GET")
     with opener.open(request, timeout=timeout) as resp:
+        names = [name.lower() for name in resp.headers]  # every line, repeats included
+        if repeated := sorted({n for n in names if names.count(n) > 1} & HEADER_ALLOWLIST):
+            raise RecordError(f"refusing a multi-valued {', '.join(repeated)} header")
         body: bytes = resp.read(MAX_READ_BYTES + 1)
-        return FetchResult(resp.status, dict(resp.headers.items()), body)
+        return FetchResult(resp.status, dict(resp.headers.items()), body, resp.url)

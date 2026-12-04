@@ -176,6 +176,62 @@ def test_scope_period_bounds(written: object, kept: str) -> None:
     assert models.Dataset.model_validate(doc).ingest.scope.periods.from_ == kept
 
 
+@pytest.mark.parametrize(
+    "period", ["2025-A1", "2025-S2", "2025-T3", "2025-Q4", "2025-M12", "2020-W53", "2024-D366"]
+)
+def test_scope_reporting_periods(period: str) -> None:
+    """SDMX reporting periods, each within its range for that year (R-015)."""
+    doc = mutated(base("Dataset"), ("ingest", "scope", "periods", "from"), period)
+    assert models.Dataset.model_validate(doc).ingest.scope.periods.from_ == period
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2025-Q3", "2025"),
+        ("2025-09", "2025-09"),
+        ("2025-09-30", "2025-Q3"),
+        ("2025-W40", "2025-10"),
+    ],
+)
+def test_scope_window_may_mix_period_kinds(start: str, end: str) -> None:
+    """`from` must not start after `to` ends; the bounds may be periods of different kinds."""
+    doc = mutated(base("Dataset"), ("ingest", "scope", "periods"), {"from": start, "to": end})
+    periods = models.Dataset.model_validate(doc).ingest.scope.periods
+    assert (periods.from_, periods.to) == (start, end)
+
+
+@pytest.mark.parametrize("key", ["all", "1.10001.10.50.M", "1..10.50.M+Q", "...."])
+def test_sdmx_scope_key(key: str) -> None:
+    """An SDMX key filter: `all`, or one position per dimension, each empty (any code) or
+    codes joined by `+`."""
+    doc = mutated(base("Dataset"), ("ingest", "scope", "key"), key)
+    assert models.Dataset.model_validate(doc).ingest.scope.key == key
+
+
+def test_scope_key_of_another_archetype_is_one_token() -> None:
+    doc = mutated(base("Dataset"), ("ingest", "flow_ref"), DROP)
+    doc["archetype"] = "rba_table"
+    doc["ingest"]["scope"]["key"] = "F1"
+    assert models.Dataset.model_validate(doc).ingest.scope.key == "F1"
+
+
+@pytest.mark.parametrize(
+    "cron",
+    ["0 */6 * * *", "*/15 0-23 1,15 JAN-DEC MON-FRI", "30 2 * * 0", "0 0 1 1 7", "5 4 ? * sun"],
+)
+def test_fallback_poll_cron(cron: str) -> None:
+    doc = mutated(base("Dataset"), ("ingest", "schedule", "fallback_poll"), cron)
+    assert models.Dataset.model_validate(doc).ingest.schedule.fallback_poll == cron
+
+
+def test_exact_decimal_round_trips_its_smallest_step() -> None:
+    """decimal(38,12) keeps 12 places; such a value dumps without an exponent and validates."""
+    doc = mutated(base("Dataset"), (*MAX_ABS, "percent"), "0.000000000001")
+    dataset = models.Dataset.model_validate(doc)
+    assert models.Dataset.model_validate_json(dataset.model_dump_json(by_alias=True)) == dataset
+
+
 def test_fiscal_year_start() -> None:
     doc = mutated(base("Dataset"), ("structure", "fiscal_year_start"), "07-01")
     assert models.Dataset.model_validate(doc).structure.fiscal_year_start == "07-01"
@@ -242,6 +298,42 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
     ("archetype closed", "Source", ("archetype",), "ckan", ("archetype",), "'sdmx'"),
     ("base_url http", "Source", ("base_url",), "http://abs.gov.au/", ("base_url",), "https"),
     ("title empty", "Source", ("title",), "", ("title",), "at least 1 character"),
+    # R-004: blank text is no text, so blank evidence cannot satisfy the licence and
+    # access-terms gate (CLAUDE.md rule 11).
+    ("title blank", "Source", ("title",), " ", ("title",), "non-space"),
+    ("attribution blank", "Source", ("attribution",), " ", ("attribution",), "non-space"),
+    (
+        "licence evidence blank",
+        "Source",
+        ("licence", "evidence"),
+        " ",
+        ("licence", "evidence"),
+        "non-space",
+    ),
+    (
+        "licence evidence tab",
+        "Source",
+        ("licence", "evidence"),
+        "\t",
+        ("licence", "evidence"),
+        "non-space",
+    ),
+    (
+        "access terms evidence blank",
+        "Source",
+        ("access_terms", "evidence"),
+        " ",
+        ("access_terms", "evidence"),
+        "non-space",
+    ),
+    (
+        "access terms evidence tab",
+        "Source",
+        ("access_terms", "evidence"),
+        "\t",
+        ("access_terms", "evidence"),
+        "non-space",
+    ),
     ("attribution missing", "Source", ("attribution",), DROP, ("attribution",), "required"),
     (
         "redistribution closed",
@@ -327,6 +419,7 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
     ("unknown field", "Dataset", ("ingest", "full"), True, ("ingest", "full"), "Extra"),
     ("id without dataset part", "Dataset", ("id",), "abs", ("id",), "pattern"),
     ("id of another source", "Dataset", ("source",), "rba", ("source",), "first part"),
+    ("description blank", "Dataset", ("description",), " \n", ("description",), "non-space"),
     ("owner with space", "Dataset", ("owner",), "data team", ("owner",), "pattern"),
     ("tag upper case", "Dataset", ("tags", 0), "Prices", ("tags", 0), "pattern"),
     (
@@ -433,7 +526,7 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
         ("ingest", "schedule", "fallback_poll"),
         "every 6 hours",
         ("ingest", "schedule", "fallback_poll"),
-        "pattern",
+        "cron",
     ),
     (
         "dimension role closed",
@@ -787,7 +880,157 @@ INVALID: list[tuple[str, str, Loc, object, Loc, str]] = [
         "pattern",
     ),
     ("note empty", "Calendar", ("entries", 0, "note"), "", ("entries", 0, "note"), "at least 1"),
+    ("note blank", "Calendar", ("entries", 0, "note"), "\n", ("entries", 0, "note"), "non-space"),
 ]
+
+MAX_PCT: Loc = ("quality", "warning", 0, "row_count_change", "max_pct")
+TO: Loc = ("ingest", "scope", "periods", "to")
+POLL: Loc = ("ingest", "schedule", "fallback_poll")
+WITHIN: list[tuple[str, str, Loc, object, Loc, str]] = [
+    # R-015: formats and bounds as tight as DESIGN and the storage types.
+    ("decimal with exponent", "Dataset", MAX_PCT, "1e400", MAX_PCT, "decimal(38,12)"),
+    ("decimal with spaces", "Dataset", MAX_PCT, " 0.5 ", MAX_PCT, "decimal(38,12)"),
+    ("decimal with underscore", "Dataset", MAX_PCT, "1_000", MAX_PCT, "decimal(38,12)"),
+    ("decimal of 40 digits", "Dataset", MAX_PCT, "1" * 40, MAX_PCT, "decimal(38,12)"),
+    ("decimal of 13 places", "Dataset", MAX_PCT, "0." + "0" * 12 + "1", MAX_PCT, "decimal(38,12)"),
+    ("integer beyond storage", "Dataset", MAX_PCT, 10**100, MAX_PCT, "decimal(38,12)"),
+    ("quarter 5", "Dataset", TO, "2025-Q5", TO, "period"),
+    ("month 13", "Dataset", TO, "2025-M13", TO, "period"),
+    ("month of one digit", "Dataset", TO, "2025-M1", TO, "period"),
+    ("week 99", "Dataset", TO, "2025-W99", TO, "period"),
+    ("week 53 of a 52-week year", "Dataset", TO, "2021-W53", TO, "period"),
+    ("day 366 of a common year", "Dataset", TO, "2025-D366", TO, "period"),
+    ("semester 3", "Dataset", TO, "2025-S3", TO, "period"),
+    ("year 0000", "Dataset", TO, "0000", TO, "period"),
+    (
+        "window reversed",
+        "Dataset",
+        ("ingest", "scope", "periods"),
+        {"from": "2025-10", "to": "2025-09"},
+        ("ingest", "scope", "periods"),
+        "after",
+    ),
+    ("sdmx key ALL", "Dataset", ("ingest", "scope", "key"), "ALL", ("ingest",), "5 dimensions"),
+    (
+        "sdmx key too short",
+        "Dataset",
+        ("ingest", "scope", "key"),
+        "1.10001.10",
+        ("ingest",),
+        "5 dimensions",
+    ),
+    (
+        "sdmx key bad code",
+        "Dataset",
+        ("ingest", "scope", "key"),
+        "1.10001.10.50.M/S",
+        ("ingest",),
+        "SDMX key",
+    ),
+    ("cron of letters", "Dataset", POLL, "a b c d e", POLL, "cron"),
+    ("cron out of range", "Dataset", POLL, "99 99 99 99 99", POLL, "cron"),
+    ("cron minute 60", "Dataset", POLL, "60 * * * *", POLL, "cron"),
+    ("cron hour 24", "Dataset", POLL, "0 24 * * *", POLL, "cron"),
+    ("cron day 0", "Dataset", POLL, "0 0 0 * *", POLL, "cron"),
+    ("cron month 13", "Dataset", POLL, "0 0 1 13 *", POLL, "cron"),
+    ("cron weekday 8", "Dataset", POLL, "0 0 * * 8", POLL, "cron"),
+    ("cron step 0", "Dataset", POLL, "*/0 * * * *", POLL, "cron"),
+    ("cron range reversed", "Dataset", POLL, "5-1 * * * *", POLL, "cron"),
+    ("cron of six fields", "Dataset", POLL, "0 0 * * * *", POLL, "cron"),
+    (
+        "timeout zero",
+        "Source",
+        ("politeness", "timeout"),
+        "PT0S",
+        ("politeness", "timeout"),
+        "positive",
+    ),
+    (
+        "overlap zero",
+        "Dataset",
+        ("ingest", "incremental"),
+        {"mode": "updated_after", "overlap": "P0D"},
+        ("ingest", "incremental", "overlap"),
+        "positive",
+    ),
+    (
+        "cadence zero",
+        "Dataset",
+        ("sla", "expected_cadence"),
+        "P0M",
+        ("sla", "expected_cadence"),
+        "positive",
+    ),
+    (
+        "retries unbounded",
+        "Source",
+        ("politeness", "max_retries"),
+        10**9,
+        ("politeness", "max_retries"),
+        "less than or equal to 10",
+    ),
+    (
+        "requests per minute unbounded",
+        "Source",
+        ("politeness", "max_requests_per_minute"),
+        2**70,
+        ("politeness", "max_requests_per_minute"),
+        "less than or equal to 2147483647",
+    ),
+    (
+        "requests per hour unbounded",
+        "Source",
+        ("access_terms", "max_requests_per_hour"),
+        2**31,
+        ("access_terms", "max_requests_per_hour"),
+        "less than or equal to 2147483647",
+    ),
+    (
+        "base_url with userinfo",
+        "Source",
+        ("base_url",),
+        "https://user:pw@localhost/rest/",
+        ("base_url",),
+        "userinfo",
+    ),
+    ("base_url IPv4", "Source", ("base_url",), "https://203.0.113.5/rest/", ("base_url",), "IP"),
+    ("base_url IPv6", "Source", ("base_url",), "https://[2001:db8::1]/rest/", ("base_url",), "IP"),
+    (
+        "licence url with userinfo",
+        "Source",
+        ("licence", "url"),
+        "https://u@localhost/",
+        ("licence", "url"),
+        "userinfo",
+    ),
+    ("tag twice", "Dataset", ("tags",), ["prices", "prices"], ("tags",), "more than once"),
+    (
+        "featured series twice",
+        "Dataset",
+        ("serving", "featured_series"),
+        ["headline_yoy", "headline_yoy"],
+        ("serving", "featured_series"),
+        "more than once",
+    ),
+    (
+        "checked component twice",
+        "Dataset",
+        ("quality", "blocking", 0, "codes_in_codelist"),
+        ["TSEST", "TSEST"],
+        ("quality", "blocking", 0, "codes_in_codelist"),
+        "more than once",
+    ),
+    (
+        "key mapped to itself",
+        "Dataset",
+        ("key_mapping",),
+        {"abs.cpi:3.10001.10.50.M": "abs.cpi:3.10001.10.50.M"},
+        ("key_mapping",),
+        "itself",
+    ),
+    ("no calendar entries", "Calendar", ("entries",), [], ("entries",), "at least 1"),
+]
+INVALID += WITHIN
 
 
 @pytest.mark.parametrize(

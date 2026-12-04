@@ -24,6 +24,9 @@ from structlog.testing import capture_logs
 from k2e_observability import ALLOWED_LABELS, CONTEXT_PROCESSORS
 
 LOG_KEYS = ("run_id", "dataset_id", "vintage_id", "trace_id")
+INSTRUMENTATION_SCOPE = "opentelemetry.instrumentation."
+"""OpenTelemetry instrumentation libraries name their meter after their module, such as
+`opentelemetry.instrumentation.fastapi`; their metrics are ADR 0024's named exception."""
 
 
 @cache
@@ -53,8 +56,10 @@ def assert_emits_signals(
     - log: structlog records that all carry `run_id`, `dataset_id`, `vintage_id` and
       `trace_id`, at least one with the expected ids and the trace of a span below;
     - span: a finished span with attributes `run_id`, `dataset_id` and `vintage_id`;
-    - metric: a `k2e_*` metric whose labels are all in `ALLOWED_LABELS` (other metrics, such
-      as OpenTelemetry instrumentation's, are exempt, ADR 0024);
+    - metric: a `k2e_*` metric, and every metric the step records is named `k2e_*` with
+      labels all in `ALLOWED_LABELS`. Exempt by meter scope, not by name: metrics from an
+      OpenTelemetry instrumentation meter (`INSTRUMENTATION_SCOPE`, ADR 0024), so a step
+      metric cannot escape the allowlist by dropping the prefix;
     - lineage: an OpenLineage event through `k2e_lineage.emit` whose `runId` is `run_id`.
 
     Raises AssertionError with one `- <signal>: <reason>` line per failure. An exception from
@@ -99,17 +104,19 @@ def assert_emits_signals(
     elif not any(all(e[k] == v for k, v in ids.items()) and e["trace_id"] in traces for e in logs):
         failures.append(f"log: no record has {ids} and the trace_id of the step's span")
 
-    k2e_points = [
+    step_points = [
         (metric.name, point.attributes or {})
         for resource in (metrics_data.resource_metrics if metrics_data else [])
         for scope in resource.scope_metrics
+        if not scope.scope.name.startswith(INSTRUMENTATION_SCOPE)
         for metric in scope.metrics
-        if metric.name.startswith("k2e_")
         for point in metric.data.data_points
     ]
-    if not k2e_points:
+    if not any(name.startswith("k2e_") for name, _ in step_points):
         failures.append("metric: no k2e_* metric was recorded")
-    for name, labels in k2e_points:
+    for name in sorted({name for name, _ in step_points if not name.startswith("k2e_")}):
+        failures.append(f"metric: {name} is not named k2e_* and is not instrumentation")
+    for name, labels in step_points:
         if disallowed := sorted(set(labels) - ALLOWED_LABELS):
             failures.append(
                 f"metric: {name} has labels outside {sorted(ALLOWED_LABELS)}: {disallowed}"
