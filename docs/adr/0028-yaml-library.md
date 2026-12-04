@@ -6,14 +6,14 @@
 
 ## Context and problem statement
 
-Contracts are YAML (0006). From M0.2, repository tooling reads YAML too: `workflow-check` reads GitHub workflow files, `image-check` reads the compose file, and policy tests read `pnpm-workspace.yaml`. No YAML library is a declared dependency yet, and rule 9 needs an ADR for one. The library decides what a file means before any model sees it. Under YAML 1.1 an unquoted region code `NO` loads as `false`, a workflow's `on:` key as `true` and `11:30` as the integer 690, and a repeated key silently replaces the first. Which library reads and writes YAML in our Python code, and how is it used?
+Contracts are YAML (0006). From M0.2, repository tooling reads YAML too: `workflow-check` reads GitHub workflow files, `image-check` reads the compose file, and policy tests read `pnpm-workspace.yaml`. No YAML library is a declared dependency yet, and rule 9 needs an ADR for one. The library decides what a file means before any model sees it. Under YAML 1.1 an unquoted region code `NO` loads as `false`, a workflow's `on:` key as `true` and `11:30` as the integer 690. YAML 1.1 and 1.2 both require unique keys, but PyYAML, the usual YAML 1.1 loader, silently keeps the last value of a repeated key. Which library reads and writes YAML in our Python code, and how is it used?
 
 Evidence for every fact below, with sources and observed output: [research record](../research/20261204-yaml-library/001-findings.md) (claim ids C-01 to C-23).
 
 ## Decision drivers
 
 - Safe loading by default: no entry point we call constructs arbitrary Python objects.
-- Line and column for every `k2e contracts lint` error, model validation errors included, not only syntax errors (DESIGN.md section 5.6).
+- Line and column for every `k2e contracts lint` error, model validation errors included, not only syntax errors. This is a new requirement of this ADR: DESIGN.md section 5.6 lists what lint checks, not how it reports positions, and gains this when the ADR is accepted.
 - YAML 1.2 scalars: `NO`, `yes`, `on` and `off` stay strings; no sexagesimal or `0`-prefixed octal integers.
 - Exact decimals: a value that must be exact reaches the model as a string, never through a binary float (DESIGN.md section 6.6).
 - A duplicate key is an error.
