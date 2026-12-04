@@ -15,6 +15,9 @@ EMAIL = re.compile(rb"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b")
 # A user's home directory on Linux, macOS or Windows. The character classes keep this
 # file's own source from matching.
 HOME_PATH = re.compile(rb"/home/[\w.-]+/|/Users/[\w.-]+/|[A-Za-z]:\\Users\\")
+# Service accounts baked into container images, not people: the distroless `nonroot`
+# user is where the Lakekeeper image keeps its binary.
+CONTAINER_HOMES = (b"/home/nonroot/",)
 
 
 def tracked() -> list[str]:
@@ -45,5 +48,5 @@ def test_no_email_address_in_tracked_files() -> None:
 
 
 def test_no_home_directory_path_in_tracked_files() -> None:
-    found = matches(HOME_PATH)
+    found = [f for f in matches(HOME_PATH) if not any(repr(h) in f for h in CONTAINER_HOMES)]
     assert not found, f"home-directory paths in tracked files: {found}"

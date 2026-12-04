@@ -3,7 +3,7 @@ name = "k2e-workspace"
 version = "0.0.0"
 description = "K2 Economics Platform workspace root (not published)"
 requires-python = ">=3.12"
-dependencies = ["k2e-contracts", "k2e-cli"]
+dependencies = ["k2e-contracts", "k2e-cli", "k2e-observability", "k2e-lineage"]
 
 [dependency-groups]
 dev = [
@@ -24,6 +24,8 @@ members = ["packages/*"]
 [tool.uv.sources]
 k2e-contracts = { workspace = true }
 k2e-cli = { workspace = true }
+k2e-observability = { workspace = true }
+k2e-lineage = { workspace = true }
 
 [tool.pytest.ini_options]
 testpaths = ["packages", "tests"]
