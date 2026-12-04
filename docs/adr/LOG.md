@@ -1,0 +1,44 @@
+# ADR log
+
+Append-only. One row when an ADR is written and one row per status change. Never edit or delete a row.
+
+| Date | ADR | Title | Status | Links |
+|---|---|---|---|---|
+| 2026-12-04 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | |
+| 2026-12-04 | [0002](0002-monorepo-python-typescript.md) | Monorepo, Python and TypeScript | Accepted | |
+| 2026-12-04 | [0003](0003-airflow-orchestration.md) | Airflow orchestration | Proposed, pending spike S4 | |
+| 2026-12-04 | [0004](0004-iceberg-rest-catalog-duckdb.md) | Iceberg REST catalog and DuckDB | Proposed, pending spikes S1 and S2 | |
+| 2026-12-04 | [0005](0005-tri-temporal-model.md) | Tri-temporal model | Accepted, amended by 0013 | [0013](0013-append-only-temporal-storage.md) |
+| 2026-12-04 | [0006](0006-contract-first.md) | Contract-first | Accepted | |
+| 2026-12-04 | [0007](0007-archetype-adapters.md) | Archetype adapters | Accepted | |
+| 2026-12-04 | [0008](0008-quality-and-wap.md) | Quality and write-audit-publish | Proposed, pending spike S2 | |
+| 2026-12-04 | [0009](0009-opentelemetry-openlineage.md) | OpenTelemetry and OpenLineage | Accepted | |
+| 2026-12-04 | [0010](0010-hybrid-catalog-ui.md) | Hybrid catalog UI | Accepted | |
+| 2026-12-04 | [0011](0011-serving-rest-mcp-downloads.md) | Serving through REST, MCP and downloads | Accepted, amended by 0020 | [0020](0020-mcp-local-stdio-and-eval-split.md) |
+| 2026-12-04 | [0012](0012-local-first-aws-later.md) | Local first, AWS later | Accepted | |
+| 2026-12-04 | [0013](0013-append-only-temporal-storage.md) | Append-only temporal storage | Accepted | Amends [0005](0005-tri-temporal-model.md) |
+| 2026-12-04 | [0014](0014-table-per-dataset.md) | Table per dataset | Accepted | |
+| 2026-12-04 | [0015](0015-event-driven-outbox-airflow-assets.md) | Event-driven outbox and Airflow assets | Accepted | |
+| 2026-12-04 | [0016](0016-dbt-owns-silver-and-gold.md) | dbt owns silver and gold | Proposed, pending spikes S3 and S5 | |
+| 2026-12-04 | [0017](0017-early-landing-capture.md) | Early landing capture | Accepted | |
+| 2026-12-04 | [0018](0018-canonical-hash-fetch-log-ingest-ledger.md) | Canonical hash, fetch log and ingest ledger | Accepted | |
+| 2026-12-04 | [0019](0019-postgres-metadata-and-operational-state.md) | Postgres metadata and operational state | Accepted | |
+| 2026-12-04 | [0020](0020-mcp-local-stdio-and-eval-split.md) | MCP local stdio and eval split | Accepted | Amends [0011](0011-serving-rest-mcp-downloads.md) |
+| 2026-12-04 | [0005](0005-tri-temporal-model.md) | Tri-temporal model | Amended by 0013 | [0013](0013-append-only-temporal-storage.md) |
+| 2026-12-04 | [0011](0011-serving-rest-mcp-downloads.md) | Serving through REST, MCP and downloads | Amended by 0020 | [0020](0020-mcp-local-stdio-and-eval-split.md) |
+| 2026-12-04 | [0021](0021-code-licence.md) | Apache-2.0 for code | Proposed, pending owner acceptance before the first public push | |
+| 2026-12-04 | [0022](0022-review-enforcement.md) | Enforced review with a bot identity, ruleset and CODEOWNERS | Accepted | |
+| 2026-12-04 | [0023](0023-api-versioning-and-deprecation.md) | API versioning and deprecation policy | Accepted | Amends [0011](0011-serving-rest-mcp-downloads.md) |
+| 2026-12-04 | [0024](0024-telemetry-semantic-conventions.md) | Telemetry on OpenTelemetry semantic conventions | Accepted | Amends [0009](0009-opentelemetry-openlineage.md) |
+| 2026-12-04 | [0025](0025-slsa-build-level-2.md) | SLSA Build Level 2 with artifact attestations | Accepted | |
+| 2026-12-04 | [0026](0026-odcs-export.md) | ODCS export of contracts | Accepted | Amends [0006](0006-contract-first.md) |
+| 2026-12-04 | [0027](0027-public-repository.md) | Public repository from the start | Accepted | Amends [0012](0012-local-first-aws-later.md), [0017](0017-early-landing-capture.md) |
+| 2026-12-04 | [0006](0006-contract-first.md) | Contract-first | Amended by 0026 | [0026](0026-odcs-export.md) |
+| 2026-12-04 | [0009](0009-opentelemetry-openlineage.md) | OpenTelemetry and OpenLineage | Amended by 0024 | [0024](0024-telemetry-semantic-conventions.md) |
+| 2026-12-04 | [0011](0011-serving-rest-mcp-downloads.md) | Serving through REST, MCP and downloads | Amended by 0020 and 0023 | [0023](0023-api-versioning-and-deprecation.md) |
+| 2026-12-04 | [0012](0012-local-first-aws-later.md) | Local first, AWS later | Amended by 0027 | [0027](0027-public-repository.md) |
+| 2026-12-04 | [0017](0017-early-landing-capture.md) | Early landing capture | Amended by 0027 | [0027](0027-public-repository.md) |
+| 2026-12-04 | [0021](0021-code-licence.md) | Apache-2.0 for code | Accepted by owner decision O15 | [kick-off decisions](../plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md) |
+| 2026-12-04 | [0022](0022-review-enforcement.md) | Enforced review with a bot identity, ruleset and CODEOWNERS | Accepted; amended in place by owner decision O19 (interim state: no bot yet, required approval off until M11 at the latest), with the O16 and O17 flow | [kick-off decisions](../plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md) |
+| 2026-12-04 | [0007](0007-archetype-adapters.md) | Archetype adapters | Accepted; amended in place by owner decisions O23 (IMF out of v1) and O24 (synthetic fixtures, `make test-private`) | [kick-off decisions](../plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md) |
+| 2026-12-04 | [0027](0027-public-repository.md) | Public repository from the start | Accepted; amended in place by owner decisions O20 (repository URL as contact, no mailbox) and O24 (synthetic fixtures, `make test-private`) | [kick-off decisions](../plans/20261204-v1-implementation-plan/002-owner-decisions-kickoff.md) |
