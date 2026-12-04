@@ -241,7 +241,7 @@ Versions were checked on 4 December 2026 and are re-verified in the spikes. ADR 
 | Table format | Apache Iceberg | Format v2 | 0004 | |
 | Table catalog | Lakekeeper (Iceberg REST) | 0.15.x | 0004 | Apache-2.0, pre-1.0, needs Postgres 15+. Ref operations through its REST API unconfirmed (spike S2) |
 | Storage model | Append-only rows, derived intervals, publish ledger; one table per dataset and product behind views | | 0005, 0013, 0014 | |
-| Iceberg writer | PyIceberg and Arrow, sole writer | 0.12.0 | 0016 | Branch writes and `fast_forward_branch`; no cherry-pick; cannot read equality deletes, so no writer produces them |
+| Iceberg writer | PyIceberg and Arrow, sole writer | 0.12.0 | 0016 | Branch writes; no `fast_forward_branch` in 0.12.0, so `main` moves with `manage_snapshots().set_current_snapshot(ref_name=...)` after an ancestry check (spike S6; S2 decides the method); no cherry-pick; cannot read equality deletes, so no writer produces them |
 | Query engine | DuckDB with the iceberg extension | 2.0.x | 0004 | Extension labelled experimental. Reads a REST catalog and time travels by snapshot id. Reading a named branch unconfirmed, so audits read by snapshot id |
 | Transforms | dbt Core with dbt-duckdb | 1.11 (dbt v1) | 0016 | Cannot write Iceberg through a REST catalog, so dbt stages Parquet and `k2e publish` commits (spike S3) |
 | Validation | Pydantic v2 (contracts), pandera (bronze) | pandera 0.36 | 0006, 0008 | pandera validates PyArrow tables natively, with no coercion |
