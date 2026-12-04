@@ -1,0 +1,7 @@
+# The repository owner reviews every path; named paths are the sensitive ones (ADR 0022).
+* @rjdscott
+/contracts/ @rjdscott
+/transforms/macros/temporal/ @rjdscott
+/infra/ @rjdscott
+/.github/ @rjdscott
+/docs/adr/ @rjdscott

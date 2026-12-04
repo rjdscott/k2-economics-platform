@@ -30,14 +30,15 @@ def bash_patterns() -> list[str]:
 
 
 def pattern_matches(pattern: str, sub: str) -> bool:
-    regex = ".*".join(re.escape(part) for part in pattern.split("*"))
+    tail = ""
     if pattern.endswith(" *"):
-        regex = regex[: -len(" .*")] + "( .*)?"
+        pattern, tail = pattern[:-2], "( .*)?"
+    regex = ".*".join(re.escape(part) for part in pattern.split("*")) + tail
     return re.fullmatch(regex, sub, re.DOTALL) is not None
 
 
 def denied(command: str) -> bool:
-    subs = [s.strip() for s in SEPARATORS.split(command)]
+    subs = [re.sub(r"^(\w+=\S* )+", "", s.strip()) for s in SEPARATORS.split(command)]
     return any(pattern_matches(p, s) for s in subs for p in bash_patterns())
 
 
@@ -166,16 +167,18 @@ def _origin() -> str:
     import subprocess
 
     return subprocess.run(
-        ["git", "remote", "get-url", "origin"], cwd=ROOT, capture_output=True, text=True
+        ["git", "remote", "get-url", "origin"],
+        check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
     ).stdout
 
 
 def test_rule_check_table() -> None:
     claude = (ROOT / "CLAUDE.md").read_text()
     rules = re.findall(r"^(\d+)\. \*\*", claude, re.MULTILINE)
-    asks = re.findall(
-        r"^- (.+)$", claude.split("## Ask before")[1].split("\n## ")[0], re.MULTILINE
-    )
+    asks = re.findall(r"^- (.+)$", claude.split("## Ask before")[1].split("\n## ")[0], re.MULTILINE)
     assert len(rules) >= 14 and len(asks) == 4
     design = (ROOT / "docs/DESIGN.md").read_text()
     table = design.split("**Rule-to-check table.**")[1].split("\n### ")[0]
