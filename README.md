@@ -1,7 +1,7 @@
 # K2 Economics Platform
 
 [![CI](https://github.com/rjdscott/k2-economics-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/rjdscott/k2-economics-platform/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.securityscorecards.io/projects/github.com/rjdscott/k2-economics-platform/badge)](https://scorecard.dev/viewer/?uri=github.com/rjdscott/k2-economics-platform)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/rjdscott/k2-economics-platform/badge)](https://scorecard.dev/viewer/?uri=github.com/rjdscott/k2-economics-platform)
 [![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue.svg)](LICENSE)
 
 A contract-driven, tri-temporal data platform for public economic data from the ABS, RBA, APRA, OECD and BIS. It keeps every published value together with when it was true, when it was known and when it was published, so a figure can be reproduced as it stood on any past date. It serves data products through a REST API, an MCP server for AI agents and a catalog UI.
