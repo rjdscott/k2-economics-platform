@@ -308,7 +308,6 @@ def test_codeowners_and_pr_template() -> None:
         assert f"- [ ] {item}" in template, item
 
 
-@pytest.mark.xfail(strict=True, reason="review R-014, fixed in a later commit")
 def test_codeowners_names_the_enforcement_files() -> None:
     # Review R-014: these stay owned if `*` is ever narrowed.
     by_path = codeowners()

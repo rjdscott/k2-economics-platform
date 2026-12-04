@@ -5,3 +5,8 @@
 /infra/ @rjdscott
 /.github/ @rjdscott
 /docs/adr/ @rjdscott
+# The enforcement files stay owned if `*` is ever narrowed (review R-014).
+/.claude/ @rjdscott
+/Makefile @rjdscott
+/.pre-commit-config.yaml @rjdscott
+/ops/scripts/ @rjdscott
